@@ -6,7 +6,8 @@ so nobody has to rediscover them.
 ## Verification runs
 | Date | Extension | What | Result |
 |---|---|---|---|
-| 2026-12-08 | 0.8.2 | `npm run ablate` (baseline + 11 ablations) | 11/11 caught (first run 0/11: the script misread the test output; fixed, see ABLATION.md) |
+| 2026-12-08 | 0.8.2 | `npm run ablate` (baseline + 13 ablations) | 13/13 caught, each by its intended test. Two instrument faults found on the way: 0/11 (test output misread) and a vacuous "all caught" (the list-staleness test failed on every ablation); both fixed, see ABLATION.md |
+| 2026-12-08 | 0.8.2 | `npm run lint:docs` first run | 6 problems: 4 orphan docs (fixed by links), 2 linter false alarms (folder link, PR template H1; rules narrowed) |
 | 2026-12-08 | 0.8.2 | `npm run kit` with a throwaway signing key | CRX3 signed and checked against the key; key inside the repo refused |
 | 2026-12-08 | 0.8.2 | `npm run e2e`, three runs after the view-state fix | 44/44 each (before the fix: History check red 3/3) |
 | 2026-12-08 | 0.8.2 | packed store ZIP on real sites | 8 AI/news sites as expected; 2 bugs found (E14, E15) |

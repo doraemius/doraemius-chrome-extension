@@ -22,6 +22,7 @@ Thanks for helping. The short version: **test first, keep the promises, keep it 
 | Gate | Command | Fails when |
 |---|---|---|
 | Lint | `npm run lint` | ESLint (strict flat config), incl. no `async` onMessage listener |
+| Doc lint | `npm run lint:docs` | broken link or anchor, unclosed code fence, missing or second H1, trailing space, tab, no final newline, uneven table, doc nothing links to |
 | Types | `npm run typecheck` | TypeScript checks the JavaScript (`checkJs`) |
 | Privacy guards | `npm run check` | network API, extra permission, runtime dependency, stale probe build |
 | Dependencies | `npm run deps`, `npm run audit` | package not on `deps-policy.json`, banned, runtime dependency, known vulnerability, bad signature |

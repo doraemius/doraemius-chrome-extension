@@ -8,6 +8,9 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+/** Name of the unit test that keeps ABLATIONS in step with the code; not evidence that a rule is guarded. */
+const BOOKKEEPING = 'ablation list still matches the code';
+
 /** Each ablation removes one rule. `find` must occur exactly once in `file`. */
 export const ABLATIONS = [
   { id: 'chat-box-required', file: 'src/lib/network.js', why: 'unlisted AI chat needs a chat box, not just the word AI',
@@ -30,6 +33,10 @@ export const ABLATIONS = [
     find: 'return buf.subarray(12, 12 + len).includes(keyDer);', replace: 'return true;' },
   { id: 'key-outside-repo', file: 'scripts/crx.mjs', why: 'the signing key may not live inside the repository',
     find: "if (!rel.startsWith('..') && !isAbsolute(rel)) return", replace: 'if (false) return' },
+  { id: 'doc-orphans', file: 'scripts/check-docs.mjs', why: 'every doc is linked from another doc',
+    find: "if (!ROOTS.test(path) && !linked.has(path)) problems.push", replace: 'if (false) problems.push' },
+  { id: 'doc-anchors', file: 'scripts/check-docs.mjs', why: 'a link to #section must find that heading',
+    find: "if (hash && file && !anchors[file].has(hash)) problems.push", replace: 'if (false) problems.push' },
   { id: 'permission-budget', file: 'scripts/check-manifest.mjs', why: 'no optional permission beyond the budget',
     find: 'if (!ALLOWED_OPTIONAL.has(p)) errs.push', replace: 'if (false) errs.push' },
 ];
@@ -59,7 +66,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (src.split(a.find).length !== 2) { console.log(`STALE   ${a.id}: the rule's code was not found once in ${a.file}; update ABLATIONS`); unguarded++; rmSync(dir, { recursive: true, force: true }); continue; }
     writeFileSync(path, src.replace(a.find, a.replace));
     const r = spawnSync('node', ['--test', '--test-reporter=tap', 'test/'], { cwd: dir, encoding: 'utf8' });
-    const failed = [...(r.stdout || '').matchAll(/^not ok \d+ - (.+)$/gm)].map(m => m[1]);
+    // The bookkeeping test below fails whenever any rule's line is changed, so it proves nothing about the rule.
+    const failed = [...(r.stdout || '').matchAll(/^not ok \d+ - (.+)$/gm)].map(m => m[1]).filter(t => !t.startsWith(BOOKKEEPING));
     if (r.status !== 0 && failed.length) console.log(`caught  ${a.id}: ${failed.length} test(s) failed, e.g. "${failed[0].slice(0, 90)}"`);
     else { console.log(`MISSED  ${a.id}: no test failed with "${a.why}" switched off`); unguarded++; }
     rmSync(dir, { recursive: true, force: true });

@@ -43,6 +43,8 @@ no remote code, and asks only for the permissions it needs. Each promise and its
 [docs/PROMISES.md](docs/PROMISES.md). Privacy policy: [docs/privacy.md](docs/privacy.md).
 
 ## Releases
+How versions are recorded: [CHANGELOG.md](CHANGELOG.md).
+
 | Version | Notes |
 |---|---|
 | 0.8.2 | [Fixes found on real sites with the packed build](docs/releases/v0.8.2.md) |

@@ -75,7 +75,7 @@ Check the footer on your machine first: `npm run review -- <your-description.md>
 ## What runs where
 | Check | Your machine | GitHub (required to merge) |
 |---|---|---|
-| lint, types, privacy guards, dependency policy, unit tests + coverage (`verify`, ~3 s) | before each commit (hook) | yes |
+| lint, doc lint, types, privacy guards, dependency policy, unit tests + coverage (`verify`, ~3 s) | before each commit (hook) | yes |
 | ablation: each guarded rule still caught by a test (`ablate`, ~15 s) | before each push (hook) | via the unit test that keeps the list current |
 | end to end in Chrome (`e2e`, ~2 min) | run it yourself for browser changes | yes |
 | review footer (`review`) | `npm run review -- <description.md>` | yes |
@@ -89,6 +89,7 @@ off for safety, so hooks are never installed silently). GitHub is the gate that 
 |---|---|
 | `npm run verify` | lint, types, guards, dependency policy, release consistency, unit tests + coverage |
 | `npm test` | unit tests only (fast) |
+| `npm run lint:docs` | doc lint for every Markdown file |
 | `npm run hooks` | turn on the pre-commit and pre-push checks |
 | `npm run review -- <file>` | the review sign-off for your branch and pull request description |
 | `npm run ablate` | switch off each guarded rule; a test must notice ([docs/ABLATION.md](docs/ABLATION.md)) |

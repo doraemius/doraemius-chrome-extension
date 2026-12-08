@@ -839,3 +839,28 @@ test('ablation list still matches the code (each rule found exactly once)', asyn
   assert.deepEqual(stale, []);
   assert.equal(new Set(ABLATIONS.map(a => a.id)).size, ABLATIONS.length, 'ids unique');
 });
+
+// --- doc lint ---
+test('doc lint: each rule fires on its planted defect and stays quiet on a clean doc', async () => {
+  const { lintDocs } = await import('../scripts/check-docs.mjs');
+  const clean = { 'README.md': '# Title\n\nSee [a](docs/a.md#part).\n', 'docs/a.md': '# A\n\n## Part\n\n```sh\nnpm test\n```\n' };
+  assert.deepEqual(lintDocs(clean), []);
+  const cases = {
+    'broken link': { ...clean, 'README.md': '# T\n\n[x](docs/missing.md) [a](docs/a.md)\n' },
+    'missing anchor': { ...clean, 'README.md': '# T\n\n[x](docs/a.md#nowhere)\n' },
+    'unclosed code fence': { ...clean, 'docs/a.md': '# A\n\n```sh\nnpm test\n' },
+    'no H1': { ...clean, 'docs/a.md': '## A only\n' },
+    'more than one H1': { ...clean, 'docs/a.md': '# A\n\n# B\n' },
+    'trailing whitespace': { ...clean, 'docs/a.md': '# A \n' },
+    'no final newline': { ...clean, 'docs/a.md': '# A' },
+    'tab character': { ...clean, 'docs/a.md': '# A\n\n\tindented\n' },
+    'orphan doc': { ...clean, 'docs/b.md': '# B\n' },
+    'table column count': { ...clean, 'docs/a.md': '# A\n\n| a | b |\n|---|---|\n| 1 | 2 | 3 |\n' },
+  };
+  for (const [rule, files] of Object.entries(cases)) {
+    const p = lintDocs(files);
+    assert.ok(p.some(x => x.includes(rule)), `${rule}: ${JSON.stringify(p)}`);
+  }
+  // Not defects: '#' inside code blocks; pipes inside inline code; front matter
+  assert.deepEqual(lintDocs({ ...clean, 'docs/a.md': '---\ntitle: A\n---\n\n# A\n\n## Part\n\n```sh\n# comment\n```\n\n| a | b |\n|---|---|\n| `x \\| y` | 2 |\n' }), []);
+});

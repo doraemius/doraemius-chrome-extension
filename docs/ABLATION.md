@@ -28,9 +28,11 @@ unnoticed when code is refactored.
 | `dependabot-scope` | the Dependabot exception covers version files only | Dependabot test |
 | `crx-key-check` | a CRX counts only if signed by our key | CRX signing test |
 | `key-outside-repo` | the signing key may not be inside the repository | CRX signing test |
+| `doc-orphans` | every doc is linked from another doc | doc lint test |
+| `doc-anchors` | a link to `#section` must find that heading | doc lint test |
 | `permission-budget` | no optional permission beyond the budget | no-Tabs test |
 
-Last run (2026-12-08): **11/11 caught**, baseline passing.
+Last run (2026-12-08): **13/13 caught**, baseline passing.
 
 ## Browser-level ablations (end to end)
 Unit tests cannot see the side panel. These are run by hand when the related code changes:
@@ -51,3 +53,8 @@ The first run reported **0/11 caught**. The rules were fine; the script read the
 format, so every failure looked like a pass. A check that reports *nothing* found deserves as much suspicion as
 one that reports everything: that is why the script now runs a baseline first, and why each result names the
 test that failed.
+
+The second fault was the opposite. A unit test that keeps this list in step with the code fails whenever a
+rule's line changes, which is exactly what every ablation does. For a moment every ablation counted as
+"caught" for that reason alone. The runner now ignores that bookkeeping test, so "caught" means a test about
+the rule itself failed.

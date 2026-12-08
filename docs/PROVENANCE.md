@@ -38,7 +38,9 @@ where something came from, treat it as unverified and say so.
 - Chrome Web Store requirements and their source pages, with the date read: [STORE.md](STORE.md), "Sources".
 - Google quotes in decisions (local data disclosure, lost signing key): [ADJUDICATION.md](ADJUDICATION.md) and
   [RELEASE.md](RELEASE.md), with links.
-- Trademark search (USPTO, "doraemius", no results, 2026-12-07): `PLAN.md`.
+- Trademark search (USPTO, "doraemius", no results, 2026-12-07): [PLAN.md](../PLAN.md).
+- Demand scan before the project started (third-party trackers and blogs; store pages could not be read):
+  [phase0-market-scan.md](phase0-market-scan.md).
 
 ## The signing key
 Generated on the maintainer's machine by `npm run crx-key`; the private key never enters the repository, CI or

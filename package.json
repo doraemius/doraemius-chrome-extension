@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "typecheck": "tsc -p .",
     "check": "node scripts/check-no-network.mjs src && node scripts/check-manifest.mjs && node scripts/build-probe.mjs --check && node scripts/check-release.mjs",
-    "verify": "npm run lint && npm run typecheck && npm run check && npm run deps && npm run coverage",
+    "verify": "npm run lint && npm run lint:docs && npm run typecheck && npm run check && npm run deps && npm run coverage",
     "e2e": "node e2e/run.mjs",
     "e2e:install": "node scripts/install-cft.mjs",
     "package": "node scripts/package.mjs",
@@ -24,7 +24,8 @@
     "crx-key": "node scripts/crx.mjs",
     "ablate": "node scripts/ablate.mjs",
     "hooks": "git config core.hooksPath .githooks && echo hooks enabled: pre-commit runs verify, pre-push runs verify + ablate",
-    "review": "node scripts/review-local.mjs"
+    "review": "node scripts/review-local.mjs",
+    "lint:docs": "node scripts/check-docs.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

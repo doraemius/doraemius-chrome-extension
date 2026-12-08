@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version-file: .nvmrc, check-latest: true, cache: npm }
       - run: npm ci --ignore-scripts
-      - name: lint · types · privacy guards · dependency policy · unit tests + coverage gate
+      - name: lint · doc lint · types · privacy guards · dependency policy · unit tests + coverage gate
         run: npm run verify
       - name: known vulnerabilities and registry signatures
         run: npm run audit
