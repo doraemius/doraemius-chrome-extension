@@ -163,12 +163,21 @@ function startWatch() {
   setStatus('Watching new requests while this panel is open…');
 }
 
+// Chrome's icon-click access ends when the tab navigates. To let the panel button work after that,
+// remember each tab's last site (in memory only) and, on click, ask for access to that one site.
+const lastOrigin = new Map();
+const hasAccess = new Set();
+let activeTabId = null;
+const refreshActiveId = () => activeTab().then(t => { activeTabId = t ? t.id : null; });
+
 async function activeTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   return tab;
 }
 
 function showSnapshot(tabId, snap) {
+  try { lastOrigin.set(tabId, new URL(snap.url).origin); } catch {}
+  hasAccess.add(tabId);
   currentSnap = snap;
   currentTabId = tabId;
   const report = buildPageReport(snap);
@@ -195,9 +204,13 @@ async function loadActiveSnapshot() {
 /** "Analyze this page" button: re-read the active tab through the background (works while Chrome's grant lasts). */
 async function runPageReport() {
   stopWatch();
+  // permissions.request must start synchronously inside the click, before any await.
+  const origin = activeTabId != null && !hasAccess.has(activeTabId) ? lastOrigin.get(activeTabId) : null;
+  const permission = origin && /^https?:/.test(origin) ? chrome.permissions.request({ origins: [origin + '/*'] }).catch(() => false) : null;
   const tab = await activeTab();
   if (!tab || tab.id == null) return setStatus('No active tab.', true);
   setStatus('Reading this page…');
+  if (permission && !(await permission)) return setStatus(NEED_CLICK, true);
   try {
     await workerExec('snapshot', tab.id);
   } catch (err) {
@@ -307,6 +320,7 @@ $('btn-recent').addEventListener('click', showRecent);
 
 // When the user switches tabs, the old report no longer matches the page.
 chrome.tabs.onActivated.addListener(() => {
+  refreshActiveId();
   if (watchTimer) stopWatch();
   loadActiveSnapshot().then(ok => { if (!ok && current && current.kind === 'page') clearStale(NEED_CLICK); });
 });
@@ -320,6 +334,7 @@ function clearStale(msg) {
 }
 chrome.tabs.onUpdated.addListener(async (tabId, info) => {
   if (!(info.status === 'loading' || info.url)) return;
+  hasAccess.delete(tabId);
   const tab = await activeTab();
   if (!tab || tab.id !== tabId) return;
   chrome.storage.session.remove(`snap:${tabId}`).catch(() => {});
@@ -327,5 +342,6 @@ chrome.tabs.onUpdated.addListener(async (tabId, info) => {
 });
 
 // The background usually has a fresh snapshot by the time the panel opens.
+refreshActiveId();
 loadActiveSnapshot().then(ok => { if (!ok) setStatus(NEED_CLICK); });
 

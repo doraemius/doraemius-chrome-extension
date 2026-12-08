@@ -10,7 +10,8 @@ export function checkManifest(m, pkg) {
   for (const p of m.permissions || []) if (!ALLOWED.has(p)) errs.push(`permission not in v1 budget: ${p}`);
   for (const p of m.optional_permissions || []) if (!ALLOWED_OPTIONAL.has(p)) errs.push(`optional permission not in v1 budget: ${p}`);
   if (m.host_permissions?.length) errs.push(`host_permissions not allowed in v1: ${m.host_permissions.join(', ')}`);
-  if (m.optional_host_permissions?.length) errs.push('optional_host_permissions not allowed in v1');
+  // Optional host access is requested one site at a time from the panel button (no install-time warning).
+  for (const o of m.optional_host_permissions || []) if (!['https://*/*', 'http://*/*'].includes(o)) errs.push(`optional host permission not in v1 budget: ${o}`);
   if (m.content_scripts?.length) errs.push('static content_scripts not allowed (use activeTab + scripting)');
   const csp = m.content_security_policy?.extension_pages || '';
   if (!/connect-src 'none'/.test(csp)) errs.push("CSP must contain connect-src 'none'");
