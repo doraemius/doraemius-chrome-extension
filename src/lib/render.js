@@ -61,6 +61,8 @@ export function networkBlock(n, { interactive = false, watching = false } = {}) 
   const aiLook = n.ai.filter(a => a.kind === 'AI-looking endpoint');
   if (n.aiSite) ai += `<p class="warn"><strong>This site is an AI service</strong> (${e(n.aiSite)}). What you type is sent to its own servers for the model, so it does not show up as a call to a separate AI provider.</p>`;
   if (aiLook.length) ai += `<p class="warn"><strong>AI-looking endpoints:</strong></p><ul>${aiLook.map(a => `<li>${e(a.name)} <span class="mono muted">${a.evidence.map(e).join(', ')}</span></li>`).join('')}</ul>`;
+  const aiLocal = n.ai.filter(a => a.kind === 'in-browser AI model');
+  if (aiLocal.length) ai += `<p class="warn"><strong>AI model running in your browser:</strong> this page downloads model files and runs them on your computer (GPU). Your text stays on this device unless the page sends it elsewhere; the download can be large.</p><ul>${aiLocal.map(a => `<li>${e(a.name)} <span class="mono muted">${a.evidence.map(e).join(', ')}</span></li>`).join('')}</ul>`;
   if (aiWidgets.length) ai += `<p><strong>AI chat widgets:</strong> ${aiWidgets.map(a => `${e(a.name)} <span class="mono muted">${a.evidence.map(e).join(', ')}</span>`).join('; ')}</p>`;
   if (n.aiSignals.length) ai += `<ul>${n.aiSignals.map(x => `<li>${e(x)}</li>`).join('')}</ul>`;
   if (n.exposedKeys.length) ai += `<p class="alert"><strong>Possible API keys in page scripts</strong> (masked):</p><ul class="mono">${n.exposedKeys.map(k => `<li>${e(k.kind)}: ${e(k.masked)}</li>`).join('')}</ul>`;

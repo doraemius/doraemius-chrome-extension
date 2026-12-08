@@ -512,3 +512,19 @@ test('network: on claude.ai, api.anthropic.com is the site\'s own service, not a
   assert.ok(n.ai.some(a => a.kind === "AI site's own service"));
   assert.equal(analyzeNetwork({ url: 'https://shop.example/', requests: [R('https://api.anthropic.com/v1/messages', 'fetch')] }).ai.filter(a => a.kind === 'direct AI API call').length, 1);
 });
+
+test('network: in-browser model downloads detected (seen: chat.webllm.ai, live)', () => {
+  const n = analyzeNetwork({ url: 'https://chat.webllm.ai/', requests: [
+    R('https://huggingface.co/mlc-ai/Llama-3.2-1B-Instruct-q4f32_1-MLC/resolve/main/params_shard_3.bin', 'fetch'),
+    R('https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_48/Llama-3.2-1B-Instruct-q4f32_1-ctx4k_cs1k-webgpu.wasm', 'fetch')] });
+  const local = n.ai.filter(a => a.kind === 'in-browser AI model');
+  assert.ok(local.length >= 2, JSON.stringify(n.ai));
+  assert.equal(analyzeNetwork({ url: 'https://news.example/', requests: [R('https://news.example/app.wasm', 'script'), R('https://huggingface.co/papers', 'fetch')] })
+    .ai.filter(a => a.kind === 'in-browser AI model').length, 0);
+});
+
+test('network: model cache names detected even when downloads ran in a worker', () => {
+  const n = analyzeNetwork({ url: 'https://chat.webllm.ai/', requests: [], cacheNames: ['webllm/model', 'webllm/wasm', 'app-v3'] });
+  assert.ok(n.ai.some(a => a.kind === 'in-browser AI model' && a.evidence.includes('cache: webllm/model')));
+  assert.equal(analyzeNetwork({ url: 'https://x.example/', requests: [], cacheNames: ['workbox-precache-v2', 'images'] }).ai.length, 0);
+});

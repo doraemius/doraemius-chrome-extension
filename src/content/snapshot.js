@@ -2,7 +2,7 @@
 // Must stay self-contained (no imports, no outer variables): Chrome serializes the function.
 // Reads the page only; changes nothing and sends nothing anywhere.
 
-export function takeSnapshot() {
+export async function takeSnapshot() {
   const MAX_TEXT = 400000;
   const clean = s => (s || '').replace(/\s+/g, ' ').trim();
   const visible = el => {
@@ -90,7 +90,15 @@ export function takeSnapshot() {
   const hints = [...document.querySelectorAll('link[rel~="preconnect"], link[rel~="dns-prefetch"]')]
     .map(l => l.href).filter(Boolean).slice(0, 100);
 
+  // Cache Storage names (same origin). In-browser AI (WebLLM, Transformers.js) keeps model files here,
+  // and its downloads often run in a worker, invisible to the page's request log. Names only.
+  let cacheNames = [];
+  try {
+    if (self.caches) cacheNames = await Promise.race([caches.keys(), new Promise(r => setTimeout(() => r([]), 500))]);
+  } catch { /* storage blocked */ }
+
   return {
+    cacheNames: cacheNames.slice(0, 30),
     url: location.href,
     title: document.title,
     lang: document.documentElement.lang || '',

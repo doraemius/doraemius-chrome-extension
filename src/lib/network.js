@@ -126,6 +126,17 @@ export function redactIds(path) {
   return String(path).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '…').replace(/\b[0-9a-f]{16,}\b|\b\d{6,}\b/gi, '…');
 }
 
+// Downloads of model weights / runtimes for AI that runs inside the browser (WebLLM, Transformers.js, ONNX, MediaPipe).
+// Nothing is sent to an AI service, but the page pulls large files and uses your GPU. Heuristic.
+const MODEL_FILES = [
+  [/\.(onnx|gguf|safetensors|tflite|task)(\?|$)/i, 'model file'],
+  [/params_shard_\d+\.bin|ndarray-cache\.json|mlc-chat-config\.json|tokenizer\.json/i, 'model weights (WebLLM / MLC)'],
+  [/web-llm|binary-mlc-llm-libs|[-_]webgpu\.wasm/i, 'WebLLM runtime'],
+  [/@huggingface\/transformers|@xenova\/transformers|onnxruntime-web|ort-wasm/i, 'Transformers.js / ONNX runtime'],
+  [/mediapipe-models|@mediapipe\/tasks-genai/i, 'MediaPipe model'],
+];
+const MODEL_HOSTS = [/(^|\.)huggingface\.co$/, /(^|\.)hf\.co$/];
+
 export function analyzeNetwork(snap) {
   const page = parse(snap.url);
   const pageSite = page ? siteOf(page.hostname) : '';
@@ -154,6 +165,18 @@ export function analyzeNetwork(snap) {
     if (!f.evidence.includes(ev) && f.evidence.length < 5) f.evidence.push(ev);
   };
   const pageHost = page ? page.hostname.toLowerCase() : '';
+  const models = new Map();
+  for (const url of [...reqs.map(r => r.url), ...(snap.scripts || []).map(x => x.src).filter(Boolean)]) {
+    const u = parse(url);
+    if (!u) continue;
+    const h = u.hostname.toLowerCase();
+    const hit = MODEL_FILES.find(([re]) => re.test(u.pathname)) || (MODEL_HOSTS.some(re => re.test(h)) && /\/resolve\//.test(u.pathname) ? [null, 'model file'] : null);
+    if (!hit) continue;
+    const what = hit[1];
+    if (!models.has(what)) models.set(what, new Set());
+    const set = models.get(what);
+    if (set.size < 5) set.add(h + redactIds(u.pathname).slice(0, 70));
+  }
   const aiSite = (AI_SITES.find(([, pats]) => matchHost(pageHost, pats)) || [null])[0];
   // On an AI company's own site, its own API hosts are the product, not "a page calling AI directly".
   const OWN = { 'Claude (Anthropic)': ['Anthropic'], 'ChatGPT / OpenAI': ['OpenAI'], 'Google Gemini': ['Google Gemini', 'Google Vertex AI'],
@@ -166,6 +189,10 @@ export function analyzeNetwork(snap) {
     const h = u.hostname.toLowerCase();
     for (const [name, pats] of AI_PROVIDERS) if (matchHost(h, pats)) addAi(name, own.has(name) ? "AI site's own service" : 'direct AI API call', h);
     for (const [name, pats] of AI_WIDGETS) if (matchHost(h, pats)) addAi(name, 'AI chat widget', h);
+  }
+  for (const [what, set] of models) for (const ev of set) addAi(what, 'in-browser AI model', ev);
+  for (const name of snap.cacheNames || []) {
+    if (/webllm|web-llm|mlc|transformers-cache|onnx|mediapipe|tfjs|gguf|wllama/i.test(name)) addAi('model files stored in this site\'s cache', 'in-browser AI model', `cache: ${String(name).slice(0, 60)}`);
   }
   for (const r of reqs) {
     if (!SCRIPTED.has(r.type) && r.type !== 'other') continue;

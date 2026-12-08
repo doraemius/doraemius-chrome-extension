@@ -1,6 +1,6 @@
 {
   "name": "doraemius-chrome-extension",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "private": true,
   "description": "Structured page and tab reports. No model, no server, no data collection.",
   "license": "Apache-2.0",
