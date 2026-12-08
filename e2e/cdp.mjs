@@ -28,13 +28,17 @@ export async function launch({ extDir, args = [], headless = true, port }) {
     `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, '--no-first-run', '--no-default-browser-check',
     '--disable-features=DisableLoadExtensionCommandLineSwitch,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,HttpsFirstModeV2ForTypicallySecureUsers', ...(extDir ? [`--load-extension=${extDir}`, `--disable-extensions-except=${extDir}`] : []),
     ...(headless ? ['--headless=new'] : ['--window-position=-2400,0', '--window-size=1400,900']), ...args, 'about:blank',
+    // Ubuntu 23.10+ (GitHub's ubuntu-latest) restricts the user namespaces Chrome's sandbox needs; CI only.
+    ...(process.platform === 'linux' && process.env.CI ? ['--no-sandbox'] : []),
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let stderr = '';
+  proc.stderr?.on('data', d => { stderr = (stderr + d).slice(-4000); });
   let wsUrl;
   for (let i = 0; i < 100 && !wsUrl; i++) {
     await new Promise(r => setTimeout(r, 150));
     try { wsUrl = (await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()).webSocketDebuggerUrl; } catch {}
   }
-  if (!wsUrl) { proc.kill(); throw new Error('Chrome did not start'); }
+  if (!wsUrl) { proc.kill(); throw new Error(`Chrome did not start (exit ${proc.exitCode}). Last output:\n${stderr.slice(-1500)}`); }
   const ws = new WebSocket(wsUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
   let id = 0; const pending = new Map(); const listeners = [];
