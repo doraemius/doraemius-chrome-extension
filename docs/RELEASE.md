@@ -28,6 +28,10 @@ not enough ([Chrome docs](https://developer.chrome.com/docs/webstore/update)).
   and its fingerprint.
 - **Back it up** (password manager or similar; for the Keychain copy: Keychain Access → the item → *Show password*, Touch ID), never in the repo or the Google account. A lost key means a
   Chrome Web Store support request; Google says replacement can take up to a week, with no publishing meanwhile.
+- **Encrypted backup of the Keychain key:** `sh scripts/backup-crx-key.sh <folder>` in a terminal (Touch ID, then a
+  passphrase typed twice, then once more to verify). Writes `cws-signing-key.der.enc` (AES-256, PBKDF2 600k); the
+  plaintext key never touches disk; refuses to overwrite; checks the fingerprint. Keep the passphrase in a password
+  manager, never beside the file. Restore: `openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in cws-signing-key.der.enc | openssl pkey -inform DER`.
 - **Opt in:** dashboard → item → **Package → Verified CRX uploads → Opt in**, paste the public key.
   Do it when no review is pending.
 - **Each release:** `REQUIRE_CRX=1 npm run kit`. A key file is used if present, else the Keychain. Chrome (for Testing) signs the packed build; the script checks
