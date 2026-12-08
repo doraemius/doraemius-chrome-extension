@@ -97,8 +97,24 @@ export async function takeSnapshot() {
     if (self.caches) cacheNames = await Promise.race([caches.keys(), new Promise(r => setTimeout(() => r([]), 500))]);
   } catch { /* storage blocked */ }
 
+  let storageMB = null, dbNames = [];
+  try { const est = await Promise.race([navigator.storage.estimate(), new Promise(r => setTimeout(() => r(null), 500))]); if (est) storageMB = Math.round(est.usage / 1e6); } catch {}
+  try { if (indexedDB.databases) dbNames = (await Promise.race([indexedDB.databases(), new Promise(r => setTimeout(() => r([]), 500))])).map(d => d.name).filter(Boolean); } catch {}
+
+  // Origin private file system (OPFS) top-level names: wllama / llama.cpp-in-browser apps keep models here.
+  let opfsNames = [];
+  try {
+    if (navigator.storage?.getDirectory) {
+      const list = (async () => { const out = []; const dir = await navigator.storage.getDirectory(); for await (const k of dir.keys()) { out.push(k); if (out.length >= 30) break; } return out; })();
+      opfsNames = await Promise.race([list, new Promise(r => setTimeout(() => r([]), 500))]);
+    }
+  } catch {}
+
   return {
     cacheNames: cacheNames.slice(0, 30),
+    opfsNames,
+    storageMB,
+    dbNames: dbNames.slice(0, 30),
     url: location.href,
     title: document.title,
     lang: document.documentElement.lang || '',

@@ -528,3 +528,41 @@ test('network: model cache names detected even when downloads ran in a worker', 
   assert.ok(n.ai.some(a => a.kind === 'in-browser AI model' && a.evidence.includes('cache: webllm/model')));
   assert.equal(analyzeNetwork({ url: 'https://x.example/', requests: [], cacheNames: ['workbox-precache-v2', 'images'] }).ai.length, 0);
 });
+
+// --- general in-browser / local AI detection (sites checked live 2026-12-07) ---
+test('local AI engines: Ollama/LM Studio on localhost is medium + named, other local probes stay high', async () => {
+  const { localAiEngine } = await import('../src/lib/network.js');
+  assert.equal(localAiEngine('http://localhost:11434/api/chat'), 'Ollama');
+  assert.equal(localAiEngine('http://127.0.0.1:1234/v1/chat/completions'), 'LM Studio');
+  assert.equal(localAiEngine('http://localhost:3000/index.html'), null);
+  assert.equal(localAiEngine('https://api.example.com:11434/api/chat'), null);
+  const s = analyzeSignals(base({ url: 'https://openwebui.example/', requests: [{ url: 'http://localhost:11434/api/tags' }, { url: 'http://192.168.1.1/admin' }] }));
+  assert.ok(s.findings.some(f => f.severity === 'medium' && /Ollama/.test(f.title)));
+  const hi = s.findings.find(f => f.severity === 'high');
+  assert.ok(hi && hi.evidence.includes('192.168.1.1') && !hi.evidence.includes('localhost'));
+  const n = analyzeNetwork({ url: 'https://openwebui.example/', requests: [R('http://localhost:11434/api/chat', 'fetch')] });
+  assert.ok(n.ai.some(a => a.kind === 'local AI engine' && a.name === 'Ollama'));
+});
+
+test('embedded AI demo frames (seen: Hugging Face Space wraps app in *.static.hf.space)', () => {
+  const n = analyzeNetwork({ url: 'https://huggingface.co/spaces/webml-community/llama-3.2-webgpu', requests: [],
+    iframes: [{ src: 'https://webml-community-llama-3-2-webgpu.static.hf.space/index.html' }, { src: 'https://www.youtube.com/embed/x' }] });
+  const f = n.ai.filter(a => a.kind === 'embedded AI app');
+  assert.equal(f.length, 1); assert.deepEqual(f[0].evidence, ['https://webml-community-llama-3-2-webgpu.static.hf.space']);
+});
+
+test('built-in browser AI calls come from the page probe; storage size reported with model caches (seen: chrome.dev demos, chat.webllm.ai 1453 MB)', () => {
+  const n = analyzeNetwork({ url: 'https://chrome.dev/demo/', requests: [], aiProbe: { available: ['Summarizer', 'LanguageModel'], calls: { 'Summarizer (built-in browser AI)': 2 } } });
+  assert.ok(n.ai.some(a => a.kind === 'built-in browser AI' && a.evidence[0].startsWith('2 calls')));
+  assert.deepEqual(n.builtInAiAvailable, ['Summarizer', 'LanguageModel']);
+  const w = analyzeNetwork({ url: 'https://chat.webllm.ai/', requests: [], cacheNames: ['webllm/model'], storageMB: 1453 });
+  assert.ok(w.ai.some(a => a.name === 'stored on this device' && a.evidence[0] === '1,453 MB'));
+  const plain = analyzeNetwork({ url: 'https://news.example/', requests: [], storageMB: 900 });
+  assert.equal(plain.ai.length, 0, 'big storage alone is not AI');
+});
+
+test('wllama-style OPFS model storage detected by folder name', () => {
+  const n = analyzeNetwork({ url: 'https://ghost.example/', requests: [], opfsNames: ['wllama_cache', 'notes'] });
+  assert.ok(n.ai.some(a => a.kind === 'in-browser AI model' && a.evidence[0] === 'files: wllama_cache'));
+  assert.equal(analyzeNetwork({ url: 'https://x.example/', requests: [], opfsNames: ['drafts', 'thumbnails'] }).ai.length, 0);
+});

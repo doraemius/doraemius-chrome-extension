@@ -61,12 +61,19 @@ export function networkBlock(n, { interactive = false, watching = false } = {}) 
   const aiLook = n.ai.filter(a => a.kind === 'AI-looking endpoint');
   if (n.aiSite) ai += `<p class="warn"><strong>This site is an AI service</strong> (${e(n.aiSite)}). What you type is sent to its own servers for the model, so it does not show up as a call to a separate AI provider.</p>`;
   if (aiLook.length) ai += `<p class="warn"><strong>AI-looking endpoints:</strong></p><ul>${aiLook.map(a => `<li>${e(a.name)} <span class="mono muted">${a.evidence.map(e).join(', ')}</span></li>`).join('')}</ul>`;
+  const kindList = (k, head, note) => { const xs = n.ai.filter(a => a.kind === k); return xs.length ? `<p class="warn"><strong>${head}</strong> ${note}</p><ul>${xs.map(a => `<li>${e(a.name)} <span class="mono muted">${a.evidence.map(e).join(', ')}</span></li>`).join('')}</ul>` : ''; };
+  ai += kindList('built-in browser AI', 'Built-in browser AI used:', 'the page called the AI built into your browser (for example Gemini Nano in Chrome). It runs on your device and makes no network request, so only calls made after you clicked Analyze are counted.');
+  ai += kindList('local AI engine', 'AI engine on your computer:', 'the page sends requests to an AI program running on your own machine (such as Ollama or LM Studio).');
+  ai += kindList('embedded AI app', 'Embedded AI app:', 'part of this page is an app from an AI demo host. Doraemius cannot look inside it from here; open the frame address directly and analyze it there.');
+  ai += kindList('GPU compute', 'GPU compute:', 'the page asked for your graphics card (WebGPU). Pages use this for 3D, video or to run AI models locally.');
   const aiLocal = n.ai.filter(a => a.kind === 'in-browser AI model');
   if (aiLocal.length) ai += `<p class="warn"><strong>AI model running in your browser:</strong> this page downloads model files and runs them on your computer (GPU). Your text stays on this device unless the page sends it elsewhere; the download can be large.</p><ul>${aiLocal.map(a => `<li>${e(a.name)} <span class="mono muted">${a.evidence.map(e).join(', ')}</span></li>`).join('')}</ul>`;
   if (aiWidgets.length) ai += `<p><strong>AI chat widgets:</strong> ${aiWidgets.map(a => `${e(a.name)} <span class="mono muted">${a.evidence.map(e).join(', ')}</span>`).join('; ')}</p>`;
   if (n.aiSignals.length) ai += `<ul>${n.aiSignals.map(x => `<li>${e(x)}</li>`).join('')}</ul>`;
   if (n.exposedKeys.length) ai += `<p class="alert"><strong>Possible API keys in page scripts</strong> (masked):</p><ul class="mono">${n.exposedKeys.map(k => `<li>${e(k.kind)}: ${e(k.masked)}</li>`).join('')}</ul>`;
+  if (n.storageMB != null && n.storageMB >= 100 && !n.ai.some(a => a.kind === 'in-browser AI model')) ai += `<p class="muted">This site stores ${n.storageMB.toLocaleString('en-US')} MB on this device.</p>`;
   if (!ai) ai = '<p class="ok">No direct calls to known AI services seen.</p>';
+  if (n.builtInAiAvailable && n.builtInAiAvailable.length) ai += `<p class="muted">Built-in AI available to pages in this browser: ${n.builtInAiAvailable.map(e).join(', ')}.</p>`;
   parts.push(`<h3>AI services</h3>${ai}<p class="muted">Only calls made directly from your browser are visible. Most sites send your text to their own server first, which may then use AI. That looks like an ordinary call to the site.</p>`);
 
   const rows = n.hosts.slice(0, 40).map(h => `<tr><td class="mono">${e(h.host)}</td><td>${h.thirdParty ? 'third-party' : 'this site'}</td><td>${e(h.scripted)}</td><td>${e(h.total)}</td><td class="mono">${Object.entries(h.types).map(([k, v]) => `${e(k)} ${e(v)}`).join(', ')}</td></tr>`).join('');

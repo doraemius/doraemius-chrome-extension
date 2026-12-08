@@ -1,8 +1,9 @@
 // Service worker. Chrome grants page access (activeTab) to the toolbar-icon click and keyboard shortcut,
 // not to the side panel, so every page read happens here and the panel receives the results.
 import { takeSnapshot, scrollToHeading, collectRequests } from './content/snapshot.js';
+import { aiProbe } from './content/ai-probe.js';
 
-const FUNCS = { snapshot: takeSnapshot, jump: scrollToHeading, collect: collectRequests };
+const FUNCS = { snapshot: takeSnapshot, jump: scrollToHeading, collect: collectRequests, probe: aiProbe };
 const snapKey = tabId => `snap:${tabId}`;
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -10,7 +11,7 @@ chrome.runtime.onInstalled.addListener(() => {
 });
 
 async function exec(tabId, fn, args = []) {
-  const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: FUNCS[fn], args });
+  const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: FUNCS[fn], args, ...(fn === 'probe' ? { world: 'MAIN' } : {}) });
   return result;
 }
 
@@ -18,6 +19,10 @@ async function snapshotTab(tab) {
   try {
     const snap = await exec(tab.id, 'snapshot');
     if (!snap) throw new Error('empty snapshot');
+    try {
+      const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: 'MAIN', func: aiProbe });
+      snap.aiProbe = result;
+    } catch { /* page blocked it */ }
     await chrome.storage.session.set({ [snapKey(tab.id)]: snap });
     chrome.runtime.sendMessage({ type: 'snapshot', tabId: tab.id, windowId: tab.windowId }).catch(() => {});
   } catch (err) {

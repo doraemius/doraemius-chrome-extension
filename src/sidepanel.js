@@ -112,7 +112,13 @@ async function watchTick() {
     const result = await workerExec('collect', currentTabId, [watchSince]);
     if (!result || result.url !== currentSnap.url) return stopWatch('Page changed — watching stopped. Run a new report.');
     watchSince += result.items.length;
-    if (!result.items.length) return;
+    let probeChanged = false;
+    try {
+      const probe = await workerExec('probe', currentTabId);
+      probeChanged = JSON.stringify(probe?.calls) !== JSON.stringify(currentSnap.aiProbe?.calls);
+      if (probe) currentSnap.aiProbe = probe;
+    } catch { /* ignore */ }
+    if (!result.items.length && !probeChanged) return;
     currentSnap.requests = mergeRequests(currentSnap.requests || [], result.items);
     currentSnap.resources = [...new Set([...(currentSnap.resources || []), ...result.items.map(i => i.url)])];
     current.data.network = analyzeNetwork(currentSnap);

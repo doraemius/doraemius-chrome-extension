@@ -126,6 +126,21 @@ export function redactIds(path) {
   return String(path).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '…').replace(/\b[0-9a-f]{16,}\b|\b\d{6,}\b/gi, '…');
 }
 
+// AI engines people run on their own computer; web front-ends (Open WebUI, LibreChat…) call them on localhost.
+export const LOCAL_AI_PORTS = { 11434: 'Ollama', 1234: 'LM Studio', 1337: 'Jan', 5001: 'KoboldCpp', 8080: 'llama.cpp / LocalAI', 8000: 'vLLM' };
+const LOCAL_AI_PATH = /^\/(api\/(chat|generate|tags|embed|embeddings|show|version|ps)|v1\/(chat\/completions|completions|models|embeddings))\b/;
+const LOCAL_HOST = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|::1|0\.0\.0\.0)$/;
+export function localAiEngine(url) {
+  const u = parse(url);
+  if (!u || !LOCAL_HOST.test(u.hostname)) return null;
+  const name = LOCAL_AI_PORTS[u.port];
+  if (name && (LOCAL_AI_PATH.test(u.pathname) || u.port === '11434')) return name;
+  return LOCAL_AI_PATH.test(u.pathname) && /\/(chat|generate|completions)/.test(u.pathname) ? 'local AI server' : null;
+}
+// Hosts that serve embedded AI demo apps (the model runs inside the frame, which this report cannot read).
+const AI_FRAME_HOSTS = [/\.hf\.space$/, /(^|\.)huggingface\.co$/, /\.gradio\.live$/, /\.streamlit\.app$/];
+const MODEL_STORAGE_MB = 200;
+
 // Downloads of model weights / runtimes for AI that runs inside the browser (WebLLM, Transformers.js, ONNX, MediaPipe).
 // Nothing is sent to an AI service, but the page pulls large files and uses your GPU. Heuristic.
 const MODEL_FILES = [
@@ -191,9 +206,23 @@ export function analyzeNetwork(snap) {
     for (const [name, pats] of AI_WIDGETS) if (matchHost(h, pats)) addAi(name, 'AI chat widget', h);
   }
   for (const [what, set] of models) for (const ev of set) addAi(what, 'in-browser AI model', ev);
+  for (const name of snap.opfsNames || []) {
+    if (/wllama|llama|gguf|model|onnx|mlc|transformers/i.test(name)) addAi('model files in this site\'s private file storage', 'in-browser AI model', `files: ${String(name).slice(0, 60)}`);
+  }
+  for (const name of snap.dbNames || []) {
+    if (/webllm|transformers|onnx|mlc|wllama|llama|gguf|model/i.test(name)) addAi('model data in this site\'s database', 'in-browser AI model', `db: ${String(name).slice(0, 60)}`);
+  }
+  for (const r of reqs) { const eng = localAiEngine(r.url); if (eng) { const u = parse(r.url); addAi(eng, 'local AI engine', `${u.host}${u.pathname.slice(0, 40)}`); } }
+  for (const f of snap.iframes || []) {
+    const u = parse(f.src || '');
+    if (u && AI_FRAME_HOSTS.some(re => re.test(u.hostname.toLowerCase())) && u.hostname !== page?.hostname) addAi('embedded app (AI may run inside it)', 'embedded AI app', u.origin);
+  }
+  const probe = snap.aiProbe || { available: [], calls: {} };
+  for (const [label, count] of Object.entries(probe.calls || {})) addAi(label, label.startsWith('WebGPU') ? 'GPU compute' : 'built-in browser AI', `${count} call${count === 1 ? '' : 's'} since analysis started`);
   for (const name of snap.cacheNames || []) {
     if (/webllm|web-llm|mlc|transformers-cache|onnx|mediapipe|tfjs|gguf|wllama/i.test(name)) addAi('model files stored in this site\'s cache', 'in-browser AI model', `cache: ${String(name).slice(0, 60)}`);
   }
+  if (snap.storageMB >= MODEL_STORAGE_MB && ai.some(a => a.kind === 'in-browser AI model')) addAi('stored on this device', 'in-browser AI model', `${snap.storageMB.toLocaleString('en-US')} MB`);
   for (const r of reqs) {
     if (!SCRIPTED.has(r.type) && r.type !== 'other') continue;
     const u = parse(r.url);
@@ -231,6 +260,8 @@ export function analyzeNetwork(snap) {
     hosts: hostList,
     ai: ai.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name)),
     aiSite,
+    builtInAiAvailable: (snap.aiProbe && snap.aiProbe.available) || [],
+    storageMB: snap.storageMB ?? null,
     aiSignals: signals,
     exposedKeys,
     declaredConnectSrc: declared,

@@ -18,18 +18,24 @@ export function scorePage(d) {
     const looking = n.ai.filter(a => a.kind === 'AI-looking endpoint');
     const widgets = n.ai.filter(a => a.kind === 'AI chat widget');
     const local = n.ai.filter(a => a.kind === 'in-browser AI model');
+    const builtIn = n.ai.filter(a => a.kind === 'built-in browser AI');
+    const engines = n.ai.filter(a => a.kind === 'local AI engine');
+    const frames = n.ai.filter(a => a.kind === 'embedded AI app');
     const secret = n.exposedKeys.some(x => !/^Google/.test(x.kind));
     let level = 'green', text = 'no AI calls seen from the browser';
     if (n.aiSite) {
       const sent = looking.filter(a => / sent$/.test(a.name)).reduce((k, a) => k + a.evidence.length, 0);
       level = 'yellow'; text = `this site is an AI service (${n.aiSite})${sent ? ' · your messages go to it' : ''}`;
     }
+    if (frames.length) { level = 'yellow'; text = 'embedded app from an AI demo host; open it directly to analyze it'; }
+    if (builtIn.length) { level = 'yellow'; text = `uses the browser's built-in AI (${builtIn.map(a => a.name.split(' ')[0]).join(', ')})`; }
+    if (engines.length) { level = 'yellow'; text = `talks to an AI engine on your computer (${engines.map(a => a.name).join(', ')})`; }
     if (local.length) { level = 'yellow'; text = 'runs an AI model inside your browser (downloads model files)'; }
     if (widgets.length) { level = 'yellow'; text = `AI chat widget: ${widgets.map(w => w.name).join(', ')}`; }
     if (looking.length) { level = 'yellow'; text = `${plural(looking.length, 'AI-looking endpoint')}`; }
     if (direct.length) { level = 'yellow'; text = `calls ${direct.map(a => a.name).join(', ')} directly`; }
     if (secret) { level = 'red'; text = 'possible secret API key in page script'; }
-    cats.push({ id: 'network', label: 'AI', level, text, count: direct.length + looking.length + widgets.length + local.length });
+    cats.push({ id: 'network', label: 'AI', level, text, count: direct.length + looking.length + widgets.length + local.length + builtIn.length + engines.length + frames.length });
 
     const t = n.counts.thirdPartyHosts;
     cats.push({ id: 'network', label: 'Third parties', level: t > 20 ? 'red' : t > 5 ? 'yellow' : 'green', text: plural(t, 'third-party host'), count: t });

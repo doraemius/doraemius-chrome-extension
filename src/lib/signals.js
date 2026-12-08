@@ -1,6 +1,7 @@
 // "Suspicious signals": page facts that often go with scams, malvertising and clone sites.
 // Each finding states the observed fact; none of them proves a site is malicious.
 import { siteOf } from './trackers.js';
+import { localAiEngine } from './network.js';
 import { redactEmbeddedIp } from './format.js';
 
 const SEV_ORDER = { high: 0, medium: 1, info: 2 };
@@ -49,8 +50,13 @@ export function analyzeSignals(snap) {
   // 1. Public page contacting your own computer or local network.
   if (pageIsPublic) {
     const local = [...new Set((snap.requests || []).map(r => parse(r.url)?.hostname).filter(h => h && isLocalHost(h)))];
-    if (local.length) add('high', 'Contacts your computer or local network',
-      'This public website sent requests to addresses on your own device or home network. Sites do this to detect installed apps or scan local devices.', local);
+    const engines = [...new Set((snap.requests || []).map(r => localAiEngine(r.url)).filter(Boolean))];
+    const nonAi = [...new Set((snap.requests || []).filter(r => !localAiEngine(r.url)).map(r => parse(r.url)?.hostname).filter(h => h && isLocalHost(h)))];
+    if (engines.length) add('medium', `Talks to an AI engine on your computer (${engines.join(', ')})`,
+      'This website sent requests to an AI program running on your own computer. That is expected if you set this site up to use it (Open WebUI, LibreChat and similar). If you did not, the site may be probing for installed AI apps.',
+      [...new Set((snap.requests || []).filter(r => localAiEngine(r.url)).map(r => parse(r.url)?.host))]);
+    if (nonAi.length) add('high', 'Contacts your computer or local network',
+      'This public website sent requests to addresses on your own device or home network. Sites do this to detect installed apps or scan local devices.', nonAi);
   }
 
   // 2. Title names a different domain (mirror / clone).
