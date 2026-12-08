@@ -3,10 +3,15 @@
 Structured, AI-style reports about the page you're on and the tabs you have open.
 **No model, no server, no account, no data collection.** Everything runs in your browser.
 
-## v0.1 features
+## v0.2 features
 - **Page Report** (click the toolbar icon): tables → CSV / Markdown, key sentences (taken word-for-word
   from the page), keywords, outline with jump links, reading stats (English and CJK), dates/prices/contacts,
   link stats, and a **Privacy** section listing known trackers on the page (badge shows the count).
+- **Network** (new in v0.2): where the page sent requests (by host, third-party, fetch/XHR/beacon), **direct calls to
+  AI services** (OpenAI, Anthropic, Gemini, Bedrock, Mistral, DeepSeek, … and AI chat widgets), AI SDKs configured for
+  in-browser use, possible API keys in page scripts (masked), declared destinations (meta CSP `connect-src`,
+  preconnect hints), and **Watch live** while the panel is open. Reads the browser's own request log: destinations,
+  never contents. Calls a site's server makes to an AI provider are not visible.
 - **Copy page as Markdown.**
 - **Tab Report** (asks for the optional `tabs` permission): topic groups, duplicates (one click to close),
   tabs not opened in 7+ days, make a Chrome tab group.

@@ -2,8 +2,9 @@
 import { keywords, summarize, readability, entities, stripRefs } from './text.js';
 import { analyzeTrackers, siteOf } from './trackers.js';
 import { tabReport } from './tabs.js';
+import { analyzeNetwork } from './network.js';
 
-export const REPORT_VERSION = 1;
+export const REPORT_VERSION = 2;
 
 function hostOf(url) {
   try { return new URL(url).hostname.toLowerCase(); } catch { return ''; }
@@ -48,6 +49,7 @@ export function buildPageReport(snap) {
       links: linkStats(snap),
       images: { total: snap.imageCount || 0, missingAlt: snap.imagesMissingAlt || 0 },
       privacy: analyzeTrackers(snap),
+      network: analyzeNetwork(snap),
     },
   };
 }

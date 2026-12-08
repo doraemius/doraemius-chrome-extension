@@ -27,6 +27,7 @@ table{border-collapse:collapse;font-size:12px;margin:4px 0}
 th,td{border:1px solid var(--line);padding:3px 6px;text-align:left;vertical-align:top}
 th{background:var(--chip)}
 .tbl{margin-bottom:12px}
+h3{font-size:13px;margin:10px 0 4px}
 .warn{background:var(--warn);padding:6px 10px;border-radius:6px;margin:8px 0}.warn p{margin:2px 0}
 .alert{background:var(--alert);padding:6px 10px;border-radius:6px}
 .ok{background:var(--ok);padding:6px 10px;border-radius:6px}

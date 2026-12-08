@@ -1,6 +1,8 @@
-import { takeSnapshot, scrollToHeading } from './content/snapshot.js';
+import { takeSnapshot, scrollToHeading, collectRequests } from './content/snapshot.js';
 import { buildPageReport, buildTabReport } from './lib/report.js';
-import { renderReport, exportHtml } from './lib/render.js';
+import { renderReport, exportHtml, networkBlock } from './lib/render.js';
+import { analyzeNetwork, mergeRequests } from './lib/network.js';
+import { analyzeTrackers } from './lib/trackers.js';
 import { toCsv, tableToMarkdown, snapshotToMarkdown, escapeHtml } from './lib/format.js';
 import { REPORT_CSS } from './lib/report-css.js';
 
@@ -17,6 +19,9 @@ document.head.appendChild(style);
 let current = null;      // current report object
 let currentSnap = null;  // snapshot behind a page report
 let currentTabId = null;
+let watchTimer = null;
+let watchSince = 0;
+const WATCH_MS = 3000;
 
 function setStatus(msg, isError = false) {
   statusEl.textContent = msg;
@@ -64,7 +69,54 @@ async function saveRecent(report) {
 
 function show(report) {
   current = report;
-  out.innerHTML = renderReport(report, { interactive: true });
+  out.innerHTML = renderReport(report, { interactive: true, watching: !!watchTimer });
+}
+
+function updateBadge(tabId, report) {
+  const n = report.data.privacy.counts.known;
+  const ai = report.data.network ? report.data.network.ai.filter(a => a.kind === 'direct AI API call').length : 0;
+  chrome.action.setBadgeText({ tabId, text: n ? String(n) : '' });
+  chrome.action.setBadgeBackgroundColor({ tabId, color: '#c0392b' });
+  const bits = [n ? `${n} known tracker${n === 1 ? '' : 's'}` : 'no known trackers', ai ? `${ai} direct AI service call${ai === 1 ? '' : 's'}` : ''].filter(Boolean);
+  chrome.action.setTitle({ tabId, title: `Doraemius — ${bits.join(', ')}` });
+}
+
+function stopWatch(msg) {
+  if (watchTimer) clearInterval(watchTimer);
+  watchTimer = null;
+  const body = document.getElementById('network-body');
+  if (body && current?.data?.network) body.innerHTML = networkBlock(current.data.network, { interactive: true, watching: false });
+  if (msg) setStatus(msg);
+}
+
+async function watchTick() {
+  if (!current || current.kind !== 'page' || !currentSnap || currentTabId == null) return stopWatch();
+  try {
+    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: currentTabId }, func: collectRequests, args: [watchSince] });
+    if (!result || result.url !== currentSnap.url) return stopWatch('Page changed — watching stopped. Run a new report.');
+    watchSince += result.items.length;
+    if (!result.items.length) return;
+    currentSnap.requests = mergeRequests(currentSnap.requests || [], result.items);
+    currentSnap.resources = [...new Set([...(currentSnap.resources || []), ...result.items.map(i => i.url)])];
+    current.data.network = analyzeNetwork(currentSnap);
+    current.data.privacy = analyzeTrackers(currentSnap);
+    const body = document.getElementById('network-body');
+    if (body) body.innerHTML = networkBlock(current.data.network, { interactive: true, watching: true });
+    updateBadge(currentTabId, current);
+    setStatus(`Watching · ${current.data.network.counts.requests} requests to ${current.data.network.counts.hosts} hosts so far.`);
+  } catch (err) {
+    stopWatch('Watching stopped: ' + String(err && err.message || err));
+  }
+}
+
+function startWatch() {
+  if (watchTimer) return;
+  watchSince = 0;
+  watchTimer = setInterval(watchTick, WATCH_MS);
+  watchTick();
+  const body = document.getElementById('network-body');
+  if (body) body.innerHTML = networkBlock(current.data.network, { interactive: true, watching: true });
+  setStatus('Watching new requests while this panel is open…');
 }
 
 async function activeTab() {
@@ -73,6 +125,7 @@ async function activeTab() {
 }
 
 async function runPageReport() {
+  stopWatch();
   setStatus('Reading this page…');
   const tab = await activeTab();
   if (!tab || tab.id == null) return setStatus('No active tab.', true);
@@ -83,11 +136,10 @@ async function runPageReport() {
     currentTabId = tab.id;
     const report = buildPageReport(result);
     show(report);
+    updateBadge(tab.id, report);
     const n = report.data.privacy.counts.known;
-    chrome.action.setBadgeText({ tabId: tab.id, text: n ? String(n) : '' });
-    chrome.action.setBadgeBackgroundColor({ tabId: tab.id, color: '#c0392b' });
-    chrome.action.setTitle({ tabId: tab.id, title: n ? `Doraemius — ${n} known tracker${n === 1 ? '' : 's'} on this page` : 'Doraemius — no known trackers found' });
-    setStatus(`Report ready${n ? ` · ${n} known tracker${n === 1 ? '' : 's'}` : ''}.`);
+    const ai = report.data.network.ai.filter(a => a.kind === 'direct AI API call').length;
+    setStatus(`Report ready${n ? ` · ${n} known tracker${n === 1 ? '' : 's'}` : ''}${ai ? ` · ${ai} direct AI service call${ai === 1 ? '' : 's'}` : ''}.`);
     saveRecent(report);
   } catch (err) {
     const msg = String(err && err.message || err);
@@ -102,6 +154,7 @@ async function runPageReport() {
 async function runTabReport() {
   const granted = await chrome.permissions.request({ permissions: ['tabs'] });
   if (!granted) return setStatus('Tab report needs permission to read tab titles and addresses. Nothing is sent anywhere.', true);
+  stopWatch();
   setStatus('Grouping your tabs…');
   const tabs = await chrome.tabs.query({});
   const report = buildTabReport(tabs);
@@ -142,6 +195,8 @@ out.addEventListener('click', async ev => {
     } else if (act === 'export-json') {
       download(`${slug(r.title)}.doraemius.json`, JSON.stringify(r, null, 2), 'application/json');
       setStatus('Report exported as JSON.');
+    } else if (act === 'watch') {
+      if (watchTimer) stopWatch('Stopped watching.'); else startWatch();
     } else if (act === 'jump') {
       if (currentTabId != null) {
         await chrome.scripting.executeScript({ target: { tabId: currentTabId }, func: scrollToHeading, args: [+el.dataset.index, el.dataset.id] });
@@ -183,6 +238,7 @@ $('btn-recent').addEventListener('click', showRecent);
 
 // When the user switches tabs, the old report no longer matches the page.
 chrome.tabs.onActivated.addListener(() => {
+  if (watchTimer) stopWatch();
   if (current && current.kind === 'page') setStatus('You switched tabs — click the Doraemius icon on this page, then "Report this page".');
 });
 

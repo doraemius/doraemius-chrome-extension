@@ -1,0 +1,161 @@
+// Network section: where the page sent requests, direct AI-service calls, declared destinations.
+// Input is the browser's own request log (Resource Timing), so it shows destinations, never contents.
+import { siteOf } from './trackers.js';
+
+export const RESOURCE_BUFFER_DEFAULT = 250;
+const SCRIPTED = new Set(['fetch', 'xmlhttprequest', 'beacon']);
+
+// [name, host suffixes or regexes]. Curated, incomplete; written for this project.
+export const AI_PROVIDERS = [
+  ['OpenAI', ['api.openai.com']],
+  ['Azure OpenAI', [/\.openai\.azure\.com$/, /\.cognitiveservices\.azure\.com$/]],
+  ['Anthropic', ['api.anthropic.com']],
+  ['Google Gemini', ['generativelanguage.googleapis.com']],
+  ['Google Vertex AI', [/(^|\.)aiplatform\.googleapis\.com$/]],
+  ['AWS Bedrock', [/^bedrock-runtime\.[a-z0-9-]+\.amazonaws\.com$/]],
+  ['Mistral', ['api.mistral.ai']],
+  ['Cohere', ['api.cohere.com', 'api.cohere.ai']],
+  ['Groq', ['api.groq.com']],
+  ['DeepSeek', ['api.deepseek.com']],
+  ['xAI', ['api.x.ai']],
+  ['Perplexity', ['api.perplexity.ai']],
+  ['OpenRouter', ['openrouter.ai']],
+  ['Together AI', ['api.together.xyz', 'api.together.ai']],
+  ['Fireworks AI', ['api.fireworks.ai']],
+  ['Replicate', ['api.replicate.com']],
+  ['Hugging Face Inference', ['api-inference.huggingface.co', 'router.huggingface.co']],
+  ['ElevenLabs', ['api.elevenlabs.io']],
+  ['Alibaba DashScope (Qwen)', ['dashscope.aliyuncs.com', 'dashscope-intl.aliyuncs.com']],
+  ['Moonshot (Kimi)', ['api.moonshot.cn', 'api.moonshot.ai']],
+  ['Zhipu (GLM)', ['open.bigmodel.cn']],
+];
+
+export const AI_WIDGETS = [
+  ['Intercom (Fin AI agent)', ['intercom.io', 'intercomcdn.com']],
+  ['Drift', ['drift.com', 'driftt.com']],
+  ['Ada', ['ada.support']],
+  ['Tidio (Lyro)', ['tidio.co', 'tidiochat.com']],
+  ['Chatbase', ['chatbase.co']],
+  ['Botpress', ['botpress.cloud']],
+  ['Voiceflow', ['voiceflow.com']],
+  ['Zendesk (AI agents)', ['zdassets.com', 'zendesk.com']],
+];
+
+// Inline-script signals. Matching only; keys are masked before they leave this module.
+const SDK_SIGNALS = [
+  ['dangerouslyAllowBrowser', 'An AI SDK is configured to run in the browser (OpenAI/Anthropic SDK flag)'],
+  ['api.openai.com', 'OpenAI API address in page script'],
+  ['api.anthropic.com', 'Anthropic API address in page script'],
+  ['generativelanguage.googleapis.com', 'Gemini API address in page script'],
+  ['anthropic-dangerous-direct-browser-access', 'Anthropic direct-browser-access header in page script'],
+];
+const KEY_PATTERNS = [
+  [/\bsk-ant-[A-Za-z0-9_-]{20,}/g, 'Anthropic API key'],
+  [/\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}/g, 'OpenAI-style secret key'],
+  [/\bAIza[0-9A-Za-z_-]{35}\b/g, 'Google API key (often intended to be public, e.g. Maps)'],
+  [/\bhf_[A-Za-z0-9]{30,}\b/g, 'Hugging Face token'],
+  [/\bgsk_[A-Za-z0-9]{40,}\b/g, 'Groq API key'],
+];
+
+export function maskKey(k) {
+  return k.length <= 10 ? '•••' : `${k.slice(0, 6)}…${k.slice(-2)} (${k.length} chars)`;
+}
+
+function parse(url) {
+  try { return new URL(url); } catch { return null; }
+}
+
+function matchHost(host, pats) {
+  return pats.some(p => typeof p === 'string' ? host === p || host.endsWith('.' + p) : p.test(host));
+}
+
+/** Hosts allowed by a CSP connect-src directive (meta tag only; header CSPs are not visible to the page). */
+export function cspConnectSrc(csp) {
+  const m = /(?:^|;)\s*connect-src\s+([^;]*)/i.exec(csp || '');
+  return m ? m[1].trim().split(/\s+/).filter(Boolean) : [];
+}
+
+/**
+ * @param {{url:string, requests?:{url,type,start,status}[], scripts?:{src?,inline?}[], metaCsp?:string, hints?:string[]}} snap
+ */
+export function analyzeNetwork(snap) {
+  const page = parse(snap.url);
+  const pageSite = page ? siteOf(page.hostname) : '';
+  const reqs = (snap.requests || []).filter(r => /^https?:|^wss?:/.test(r.url));
+
+  const hosts = new Map();
+  const byType = {};
+  for (const r of reqs) {
+    const u = parse(r.url);
+    if (!u) continue;
+    const h = u.hostname.toLowerCase();
+    if (!hosts.has(h)) hosts.set(h, { host: h, thirdParty: siteOf(h) !== pageSite, total: 0, scripted: 0, types: {} });
+    const e = hosts.get(h);
+    e.total++;
+    if (SCRIPTED.has(r.type)) e.scripted++;
+    e.types[r.type] = (e.types[r.type] || 0) + 1;
+    byType[r.type] = (byType[r.type] || 0) + 1;
+  }
+  const hostList = [...hosts.values()].sort((a, b) =>
+    b.scripted - a.scripted || Number(b.thirdParty) - Number(a.thirdParty) || b.total - a.total || a.host.localeCompare(b.host));
+
+  const ai = [];
+  const addAi = (name, kind, ev) => {
+    let f = ai.find(x => x.name === name && x.kind === kind);
+    if (!f) ai.push(f = { name, kind, evidence: [] });
+    if (!f.evidence.includes(ev) && f.evidence.length < 5) f.evidence.push(ev);
+  };
+  const scriptSrcs = (snap.scripts || []).map(s => s.src).filter(Boolean);
+  for (const url of [...reqs.map(r => r.url), ...scriptSrcs]) {
+    const u = parse(url);
+    if (!u) continue;
+    const h = u.hostname.toLowerCase();
+    for (const [name, pats] of AI_PROVIDERS) if (matchHost(h, pats)) addAi(name, 'direct AI API call', h);
+    for (const [name, pats] of AI_WIDGETS) if (matchHost(h, pats)) addAi(name, 'AI chat widget', h);
+  }
+
+  const inline = (snap.scripts || []).map(s => s.inline || '').join('\n');
+  const signals = SDK_SIGNALS.filter(([sig]) => inline.includes(sig)).map(([, what]) => what);
+  const exposedKeys = [];
+  const seenKeys = new Set();
+  for (const [re, what] of KEY_PATTERNS) {
+    for (const m of inline.matchAll(re)) {
+      if (seenKeys.has(m[0])) continue;
+      seenKeys.add(m[0]);
+      exposedKeys.push({ kind: what, masked: maskKey(m[0]) });
+      if (exposedKeys.length >= 10) break;
+    }
+  }
+
+  const declared = cspConnectSrc(snap.metaCsp);
+  const hints = [...new Set((snap.hints || []).map(h => parse(h)?.hostname).filter(Boolean))].sort();
+  const possiblyTruncated = reqs.length >= RESOURCE_BUFFER_DEFAULT;
+
+  return {
+    counts: {
+      requests: reqs.length,
+      hosts: hosts.size,
+      thirdPartyHosts: hostList.filter(h => h.thirdParty).length,
+      scripted: reqs.filter(r => SCRIPTED.has(r.type)).length,
+      byType,
+    },
+    hosts: hostList,
+    ai: ai.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name)),
+    aiSignals: signals,
+    exposedKeys,
+    declaredConnectSrc: declared,
+    preconnectHosts: hints,
+    possiblyTruncated,
+  };
+}
+
+/** Merge live-watch items into a request list, de-duplicating by url+start. */
+export function mergeRequests(existing, items) {
+  const seen = new Set(existing.map(r => r.url + '|' + r.start));
+  const out = existing.slice();
+  for (const r of items) {
+    const k = r.url + '|' + r.start;
+    if (!seen.has(k)) { seen.add(k); out.push(r); }
+  }
+  return out;
+}

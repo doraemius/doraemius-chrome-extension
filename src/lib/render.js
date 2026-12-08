@@ -41,7 +41,39 @@ function privacyBlock(p) {
   return `${head}${list}${third}<p class="muted">Checks scripts and network requests the page made before the report ran, against a curated list. It reports only; it does not block. Doraemius itself sends nothing.</p>`;
 }
 
-export function renderPageReport(r, { interactive = false } = {}) {
+export function networkBlock(n, { interactive = false, watching = false } = {}) {
+  if (!n) return '<p class="muted">Re-run the report to see network activity.</p>';
+  const parts = [];
+  const t = n.counts.byType;
+  parts.push(kv({
+    'Requests seen': n.counts.requests,
+    'Hosts contacted': `${n.counts.hosts} (${n.counts.thirdPartyHosts} third-party)`,
+    'Sent by page code': `${n.counts.scripted} (fetch ${t.fetch || 0} · XHR ${t.xmlhttprequest || 0} · beacon ${t.beacon || 0})`,
+  }));
+  if (interactive) parts.push(`<div class="actions"><button data-act="watch">${watching ? 'Stop watching' : 'Watch live while this panel is open'}</button></div>`);
+  if (n.possiblyTruncated) parts.push('<p class="warn">The browser keeps about 250 request records by default, so older requests on this page may be missing. Use “Watch live” to catch new ones.</p>');
+
+  const aiDirect = n.ai.filter(a => a.kind === 'direct AI API call');
+  const aiWidgets = n.ai.filter(a => a.kind === 'AI chat widget');
+  let ai = '';
+  if (aiDirect.length) ai += `<p class="alert"><strong>Direct AI calls:</strong> this page talks to ${aiDirect.map(a => e(a.name)).join(', ')} from your browser. Text you enter here may go straight to that AI provider.</p>`;
+  if (aiWidgets.length) ai += `<p><strong>AI chat widgets:</strong> ${aiWidgets.map(a => `${e(a.name)} <span class="mono muted">${a.evidence.map(e).join(', ')}</span>`).join('; ')}</p>`;
+  if (n.aiSignals.length) ai += `<ul>${n.aiSignals.map(x => `<li>${e(x)}</li>`).join('')}</ul>`;
+  if (n.exposedKeys.length) ai += `<p class="alert"><strong>Possible API keys in page scripts</strong> (masked):</p><ul class="mono">${n.exposedKeys.map(k => `<li>${e(k.kind)}: ${e(k.masked)}</li>`).join('')}</ul>`;
+  if (!ai) ai = '<p class="ok">No direct calls to known AI services seen.</p>';
+  parts.push(`<h3>AI services</h3>${ai}<p class="muted">Only calls made directly from your browser are visible. Most sites send your text to their own server first, which may then use AI. That looks like an ordinary call to the site.</p>`);
+
+  const rows = n.hosts.slice(0, 40).map(h => `<tr><td class="mono">${e(h.host)}</td><td>${h.thirdParty ? 'third-party' : 'this site'}</td><td>${e(h.scripted)}</td><td>${e(h.total)}</td><td class="mono">${Object.entries(h.types).map(([k, v]) => `${e(k)} ${e(v)}`).join(', ')}</td></tr>`).join('');
+  if (rows) parts.push(`<h3>Where requests went</h3><div class="scroll"><table><tr><th>Host</th><th>Party</th><th>By page code</th><th>All</th><th>Types</th></tr>${rows}</table></div>${n.hosts.length > 40 ? `<p class="muted">… ${n.hosts.length - 40} more hosts</p>` : ''}`);
+
+  if (n.declaredConnectSrc.length || n.preconnectHosts.length) {
+    parts.push(`<h3>Declared destinations</h3>${n.declaredConnectSrc.length ? `<p>Page security policy allows sending data to: <span class="mono">${n.declaredConnectSrc.map(e).join(' ')}</span></p>` : ''}${n.preconnectHosts.length ? `<p>Page asks the browser to pre-connect to: <span class="mono">${n.preconnectHosts.map(e).join(', ')}</span></p>` : ''}`);
+  }
+  parts.push('<p class="muted">From the browser’s own request log: where the page sent requests, never what they contained.</p>');
+  return parts.join('');
+}
+
+export function renderPageReport(r, { interactive = false, watching = false } = {}) {
   const d = r.data;
   const parts = [];
   parts.push(`<header class="rep-head"><h1>${e(r.title)}</h1><p class="muted"><a href="${e(r.url)}" rel="noreferrer noopener" target="_blank">${e(r.url)}</a><br>Generated ${e(fmtDate(r.generatedAt))} · locally by Doraemius</p></header>`);
@@ -62,6 +94,9 @@ export function renderPageReport(r, { interactive = false } = {}) {
   parts.push(section('entities', 'Dates, prices, contacts', entRows.length
     ? entRows.map(([k, v]) => `<p><strong>${e(k)}:</strong> ${v.map(x => `<span class="chip mono">${e(x)}</span>`).join(' ')}</p>`).join('') : '<p class="muted">None found.</p>', entRows.length > 0));
   parts.push(section('privacy', `Privacy — ${d.privacy.counts.known} known trackers`, privacyBlock(d.privacy)));
+  const n = d.network;
+  const aiN = n ? n.ai.filter(a => a.kind === 'direct AI API call').length : 0;
+  parts.push(section('network', `Network — ${n ? n.counts.hosts : 0} hosts${aiN ? ` · ${aiN} AI service${aiN === 1 ? '' : 's'}` : ''}`, `<div id="network-body">${networkBlock(n, { interactive, watching })}</div>`, aiN > 0));
   parts.push(section('links', `Links (${d.links.total})`, kv({ Internal: d.links.internal, External: d.links.external, Images: d.images.total, 'Images missing alt text': d.images.missingAlt })
     + (d.links.topDomains.length ? `<p><strong>Top external domains</strong></p><ul class="mono">${d.links.topDomains.map(x => `<li>${e(x.host)} <small>${e(x.count)}</small></li>`).join('')}</ul>` : ''), false));
   return parts.join('\n');

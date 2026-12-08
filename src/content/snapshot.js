@@ -61,7 +61,19 @@ export function takeSnapshot() {
   const scripts = [...document.scripts].slice(0, 500).map(s => s.src
     ? { src: s.src }
     : { inline: (s.textContent || '').slice(0, 4000) });
-  const resources = performance.getEntriesByType('resource').slice(0, 3000).map(r => r.name);
+  const entries = performance.getEntriesByType('resource');
+  const resources = entries.slice(0, 3000).map(r => r.name);
+  const requests = entries.slice(0, 3000).map(r => ({
+    url: r.name.slice(0, 500),
+    type: r.initiatorType || 'other',
+    start: Math.round(r.startTime),
+    status: typeof r.responseStatus === 'number' ? r.responseStatus : null,
+  }));
+  const metaCsp = [...document.querySelectorAll('meta[http-equiv]')]
+    .filter(m => /content-security-policy/i.test(m.httpEquiv))
+    .map(m => m.content || '').join('; ');
+  const hints = [...document.querySelectorAll('link[rel~="preconnect"], link[rel~="dns-prefetch"]')]
+    .map(l => l.href).filter(Boolean).slice(0, 100);
 
   return {
     url: location.href,
@@ -77,6 +89,9 @@ export function takeSnapshot() {
     imagesMissingAlt: images.filter(i => !i.hasAttribute('alt')).length,
     scripts,
     resources,
+    requests,
+    metaCsp,
+    hints,
   };
 }
 
@@ -84,4 +99,26 @@ export function scrollToHeading(index, id) {
   const el = id ? document.getElementById(id) : document.querySelector(`[data-doraemius-anchor="${index}"]`);
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   return !!el;
+}
+
+/**
+ * Live watch: installs a PerformanceObserver (once) that records new requests, and returns
+ * everything recorded after `since`. Passive: reads the browser's own request log, changes nothing.
+ */
+export function collectRequests(since) {
+  const KEY = '__doraemiusNet';
+  if (!window[KEY]) {
+    const log = [];
+    window[KEY] = log;
+    try {
+      new PerformanceObserver(list => {
+        for (const r of list.getEntries()) {
+          if (log.length >= 5000) break;
+          log.push({ url: r.name.slice(0, 500), type: r.initiatorType || 'other', start: Math.round(r.startTime),
+            status: typeof r.responseStatus === 'number' ? r.responseStatus : null });
+        }
+      }).observe({ type: 'resource', buffered: true });
+    } catch { /* PerformanceObserver unavailable */ }
+  }
+  return { url: location.href, items: window[KEY].slice(since) };
 }

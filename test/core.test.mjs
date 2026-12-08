@@ -211,9 +211,10 @@ test('trackers: real-page regression (The Verge script hosts, 2026-12-07)', () =
   const hosts = ['cdn.hadronid.net', 'launchpad.privacymanager.io', 'ml314.com', 'a.ad.gt', 'connect.facebook.net', 'static.ads-twitter.com',
     'cdn.parsely.com', 'sb.scorecardresearch.com', 'www.googletagmanager.com', 'c.amazon-adsystem.com', 'www.googletagservices.com',
     'pub.doubleverify.com', 'securepubads.g.doubleclick.net', 'btloader.com', 'micro.rubiconproject.com', 'static.criteo.net',
-    'cdn-ima.33across.com', 'cdn.permutive.app', 'ak.sail-horizon.com', 'www.theverge.com', 'cdn.cookielaw.org'];
+    'cdn-ima.33across.com', 'cdn.permutive.app', 'ak.sail-horizon.com', 'www.theverge.com', 'cdn.cookielaw.org',
+    'ups.analytics.yahoo.com', 'api.sail-track.com', 'vtrk.dv.tech', 'cdn.concert.io'];
   const r = analyzeTrackers({ url: 'https://www.theverge.com/', scripts: hosts.map(h => ({ src: `https://${h}/x.js` })), resources: [] });
-  assert.ok(r.counts.known >= 17, `${r.counts.known}: ${r.trackers.map(t => t.name).join(', ')}`);
+  assert.ok(r.counts.known >= 19, `${r.counts.known}: ${r.trackers.map(t => t.name).join(', ')}`);
   assert.ok(!r.trackers.some(t => t.evidence.includes('www.theverge.com')));
 });
 
@@ -223,4 +224,78 @@ test('real-page regression: zh Wikipedia citation markers do not split sentences
   assert.ok(!summarize(zh, 3).some(x => x.endsWith('[')));
   assert.ok(!keywords(zh).some(k => / /.test(k.term) && /[一-鿿]/.test(k.term)), JSON.stringify(keywords(zh)));
   assert.equal(stripRefs('Fact.[12] More[a] text[citation needed].'), 'Fact. More text.');
+});
+
+// --- network / AI calls (v0.2) ----------------------------------------------
+import { analyzeNetwork, mergeRequests, maskKey, cspConnectSrc } from '../src/lib/network.js';
+
+const R = (url, type = 'fetch', start = 1) => ({ url, type, start, status: 200 });
+
+test('network: planted direct OpenAI + Anthropic calls are flagged as direct AI calls', () => {
+  const n = analyzeNetwork({ url: 'https://app.example.com/', requests: [
+    R('https://api.openai.com/v1/chat/completions'), R('https://api.anthropic.com/v1/messages', 'fetch', 2),
+    R('https://myres.openai.azure.com/openai/deployments/x', 'xmlhttprequest', 3), R('https://app.example.com/api/me', 'fetch', 4)] });
+  const names = n.ai.filter(a => a.kind === 'direct AI API call').map(a => a.name);
+  assert.deepEqual(names.sort(), ['Anthropic', 'Azure OpenAI', 'OpenAI']);
+  assert.equal(n.counts.scripted, 4);
+  assert.equal(n.counts.thirdPartyHosts, 3);
+});
+
+test('network: negative controls — openai.com marketing link and look-alike hosts are NOT AI calls', () => {
+  const n = analyzeNetwork({ url: 'https://blog.example.com/', requests: [
+    R('https://openai.com/blog', 'link'), R('https://api.openai.com.evil.test/x'), R('https://notapi-openai.com/x')] });
+  assert.equal(n.ai.length, 0, JSON.stringify(n.ai));
+});
+
+test('network: Bedrock regex and AI chat widget detection', () => {
+  const n = analyzeNetwork({ url: 'https://shop.example.com/', requests: [R('https://bedrock-runtime.us-east-1.amazonaws.com/model/x/invoke')],
+    scripts: [{ src: 'https://widget.intercom.io/widget/abc' }] });
+  assert.ok(n.ai.some(a => a.name === 'AWS Bedrock' && a.kind === 'direct AI API call'));
+  assert.ok(n.ai.some(a => a.name.startsWith('Intercom') && a.kind === 'AI chat widget'));
+});
+
+test('network: exposed keys are detected but never rendered in full', async () => {
+  const key = 'sk-proj-' + 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4';
+  const ant = 'sk-ant-api03-' + 'Z9y8X7w6V5u4T3s2R1q0P9o8N7m6';
+  const n = analyzeNetwork({ url: 'https://x.example/', requests: [],
+    scripts: [{ inline: `const c = new OpenAI({apiKey:"${key}", dangerouslyAllowBrowser:true}); const a="${ant}";` }] });
+  assert.equal(n.exposedKeys.length, 2, JSON.stringify(n.exposedKeys));
+  assert.ok(n.aiSignals.some(s => s.includes('browser')));
+  const { networkBlock } = await import('../src/lib/render.js');
+  const html = networkBlock(n) + JSON.stringify(n);
+  assert.ok(!html.includes(key) && !html.includes(ant), 'full key leaked');
+  assert.ok(maskKey(key).startsWith('sk-pro') && maskKey(key).includes('…'));
+});
+
+test('network: no false key on a clean page (negative control)', () => {
+  const n = analyzeNetwork({ url: 'https://x.example/', requests: [], scripts: [{ inline: 'const task = "sk-8"; const desk = "risk-assessment-for-something-long";' }] });
+  assert.equal(n.exposedKeys.length, 0, JSON.stringify(n.exposedKeys));
+});
+
+test('network: 250-entry buffer warning fires at the limit, not below', () => {
+  const mk = k => Array.from({ length: k }, (_, i) => R(`https://cdn.example.com/${i}.js`, 'script', i));
+  assert.equal(analyzeNetwork({ url: 'https://example.com', requests: mk(249) }).possiblyTruncated, false);
+  assert.equal(analyzeNetwork({ url: 'https://example.com', requests: mk(250) }).possiblyTruncated, true);
+});
+
+test('network: meta CSP connect-src and preconnect hints are reported as declared destinations', () => {
+  assert.deepEqual(cspConnectSrc("default-src 'self'; connect-src 'self' https://api.x.com wss://rt.x.com; img-src *"), ["'self'", 'https://api.x.com', 'wss://rt.x.com']);
+  const n = analyzeNetwork({ url: 'https://x.com', requests: [], metaCsp: "connect-src https://api.x.com", hints: ['https://fonts.gstatic.com/', 'https://api.x.com'] });
+  assert.deepEqual(n.declaredConnectSrc, ['https://api.x.com']);
+  assert.deepEqual(n.preconnectHosts, ['api.x.com', 'fonts.gstatic.com']);
+});
+
+test('network: live-watch merge de-duplicates by url+start', () => {
+  const a = [R('https://a.com/1', 'fetch', 10)];
+  const m = mergeRequests(a, [R('https://a.com/1', 'fetch', 10), R('https://a.com/1', 'fetch', 20)]);
+  assert.equal(m.length, 2);
+});
+
+test('page report includes network section and renders it (interactive + export)', () => {
+  const r = buildPageReport({ url: 'https://app.example.com/', title: 'T', text: EN, blocks: [], headings: [], tables: [], links: [], scripts: [], resources: [],
+    requests: [R('https://api.openai.com/v1/responses')] });
+  assert.equal(r.data.network.ai[0].name, 'OpenAI');
+  const html = renderReport(r, { interactive: true });
+  assert.ok(html.includes('Direct AI calls') && html.includes('data-act="watch"'));
+  assert.ok(!exportHtml(r, REPORT_CSS).includes('data-act="watch"'));
 });
