@@ -50,11 +50,12 @@ export function analyzeSignals(snap) {
 
   // 1. Public page contacting your own computer or local network.
   if (pageIsPublic) {
-    const engines = [...new Set((snap.requests || []).map(r => localAiEngine(r.url)).filter(Boolean))];
-    const nonAi = [...new Set((snap.requests || []).filter(r => !localAiEngine(r.url)).map(r => parse(r.url)?.hostname).filter(h => h && isLocalHost(h)))];
+    const reqs = snap.requests || [];
+    const engines = [...new Set(reqs.map(r => localAiEngine(r.url)).filter(Boolean))];
+    const nonAi = [...new Set(reqs.filter(r => !localAiEngine(r.url)).map(r => parse(r.url)?.hostname).filter(h => h && isLocalHost(h)))];
     if (engines.length) add('medium', `Talks to an AI engine on your computer (${engines.join(', ')})`,
       'This website sent requests to an AI program running on your own computer. That is expected if you set this site up to use it (Open WebUI, LibreChat and similar). If you did not, the site may be probing for installed AI apps.',
-      [...new Set((snap.requests || []).filter(r => localAiEngine(r.url)).map(r => parse(r.url)?.host))]);
+      [...new Set(reqs.filter(r => localAiEngine(r.url)).map(r => new URL(r.url).host))]);
     if (nonAi.length) add('high', 'Contacts your computer or local network',
       'This public website sent requests to addresses on your own device or home network. Sites do this to detect installed apps or scan local devices.', nonAi);
   }
@@ -104,7 +105,7 @@ export function analyzeSignals(snap) {
   }
   if (adHits.size) add('medium', 'Links that go through ad redirects',
     'Some links pass through ad or click-tracking redirects before reaching their destination.', [...adHits].map(([h, w]) => `${h} — ${w}`));
-  const aff = [...new Set(links.filter(l => AFFILIATE.test(l.href) && siteOf(parse(l.href)?.hostname || '') !== pageSite).map(l => parse(l.href).hostname))];
+  const aff = [...new Set(links.filter(l => AFFILIATE.test(l.href)).map(l => parse(l.href)?.hostname).filter(h => h && siteOf(h) !== pageSite))];
   if (aff.length) add('info', 'Affiliate / referral links', 'Links to other sites carry referral IDs, so the page earns from clicks.', aff);
   const wrapByHost = new Map();
   for (const l of links) {
@@ -144,7 +145,7 @@ export function analyzeSignals(snap) {
     const mixed = [...new Set((snap.requests || []).filter(r => r.url.startsWith('http://')).map(r => parse(r.url)?.hostname).filter(h => h && !isLocalHost(h)))];
     if (mixed.length) add('medium', 'Insecure content on a secure page', 'Some resources load over plain http.', mixed);
   }
-  const noSri = [...new Set((snap.scripts || []).filter(s => s.src && s.integrity === false && siteOf(parse(s.src)?.hostname || '') !== pageSite).map(s => parse(s.src).hostname))];
+  const noSri = [...new Set((snap.scripts || []).filter(s => s.src && s.integrity === false).map(s => parse(s.src)?.hostname).filter(h => h && siteOf(h) !== pageSite))];
   if (noSri.length) add('info', 'Third-party scripts without integrity checks', 'Scripts from other servers load without Subresource Integrity, so a change on that server changes this page.', noSri);
   if (snap.blank && snap.blank.noOpener > 0) add('info', 'New-tab links without noopener',
     `${snap.blank.noOpener} of ${snap.blank.total} links that open new tabs let the new page control this one (tab-nabbing risk).`);

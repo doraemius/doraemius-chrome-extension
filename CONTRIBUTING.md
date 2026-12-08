@@ -27,7 +27,7 @@ Thanks for helping. The short version: **test first, keep the promises, keep it 
 | Privacy guards | `npm run check` | network API, extra permission, runtime dependency, stale probe build |
 | Dependencies | `npm run deps`, `npm run audit` | package not on `deps-policy.json`, banned, runtime dependency, known vulnerability, bad signature |
 | Runtime | `npm run runtime` | `.nvmrc` Node line is not LTS or within 90 days of end of life |
-| Unit + coverage | `npm run coverage` | a test fails, or `src/lib` lines < 95 %, branches < 80 %, functions < 90 % |
+| Unit + coverage | `npm run coverage` | a test fails, or any line, branch or function in `src/lib` is not run by a test (gate is 100 %) |
 | End to end | `npm run e2e` | any of the feature checks in `e2e/run.mjs` fails |
 | Ablation | `npm run ablate` | switching off a guarded rule makes no test fail |
 

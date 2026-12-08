@@ -15,6 +15,9 @@ so nobody has to rediscover them.
 | 2026-12-08 | 0.7.0 | `npm run e2e` on Chrome for Testing 158 | 43/43 |
 | 2026-12-08 | 0.7.0 | `npm run verify` + `npm run audit` | 82 unit tests; 0 vulnerabilities; 18 packages with verified attestations |
 | 2026-12-08 | 0.7.0 | review sign-off on the untouched PR template | not signed off (3 incomplete), as expected |
+| 2026-12-08 | 0.8.2+ | `npm run coverage` after the branch tests | 109 tests; 100 % lines, branches, functions of `src/lib` |
+| 2026-12-08 | 0.8.2+ | coverage control: gate without `test/branches.test.mjs` | exit 1, as expected |
+| 2026-12-08 | 0.8.2+ | `npm run ablate` | 13/13 caught |
 | 2026-12-07 | 0.6.2 | `npm run e2e`, two consecutive runs | 39/39 both; no stray browsers |
 | 2026-12-07 | 0.6.2 | planted control `PLANT=async-listener` | 29/39 (10 red, as expected) |
 | 2026-12-07 | 0.6.2 | `npm run verify` | lint 0, types 0, guards pass, 73 unit tests, coverage 98.8 % lines / 82 % branches |
@@ -58,6 +61,10 @@ Per-check results of the last release: `e2e/results.json`; of any run: `e2e/out/
 - **E18** CI `verify` failed: the kit script imported Chrome for Testing at load time, so a unit test needed
   Chrome (CI's verify job has none; local hooks passed because Chrome is installed here). Reproduced with an
   empty `HOME` (94/95), fixed by loading Chrome only when signing (95/95). Local hooks cannot replace CI.
+- **E19** Pushing coverage to 100 % branches found three crashes and one dead rule, each confirmed on the old code first:
+  a malformed affiliate link (`http://[bad?ref_id=1`; `a.href` returns such text unresolved) or a malformed script
+  `src` threw in `analyzeSignals`; an unparsable page URL threw in `analyzeNetwork`; and the AI row's
+  "your messages go to it" note could never show, because the AI-looking-endpoint rule always overwrote it.
 Method: the kit ZIP with `<all_urls>` added (toolbar click cannot be automated), Analyze in the real side panel.
 
 ## Bugs found earlier (from live use)
