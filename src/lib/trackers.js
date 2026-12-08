@@ -1,0 +1,126 @@
+// Tracker detection for the Privacy section. Report only, never blocks.
+// The list below is written for this project (Apache-2.0); it is curated and incomplete.
+
+export const TRACKERS = [
+  // [name, category, host suffixes, inline signatures]
+  ['Google Analytics', 'analytics', ['google-analytics.com', 'analytics.google.com'], ['gtag(', "ga('create'", 'GoogleAnalyticsObject']],
+  ['Google Tag Manager', 'tag manager', ['googletagmanager.com'], ['gtm.start', 'googletagmanager']],
+  ['Google Ads / DoubleClick', 'advertising', ['doubleclick.net', 'googleadservices.com', 'googlesyndication.com', 'googletagservices.com', 'adservice.google.com'], ['adsbygoogle']],
+  ['Meta Pixel', 'advertising', ['connect.facebook.net', 'facebook.com/tr'], ['fbq(']],
+  ['Microsoft Clarity', 'session replay', ['clarity.ms'], ['clarity(']],
+  ['Microsoft Ads (UET)', 'advertising', ['bat.bing.com'], ['uetq']],
+  ['Hotjar', 'session replay', ['hotjar.com', 'hotjar.io'], ['hjSiteSettings', '_hjSettings']],
+  ['FullStory', 'session replay', ['fullstory.com'], ['_fs_org', 'FS.identify']],
+  ['LogRocket', 'session replay', ['logrocket.io', 'lr-ingest.io', 'lr-in.com'], ['LogRocket.init']],
+  ['Mouseflow', 'session replay', ['mouseflow.com'], ['_mfq']],
+  ['Segment', 'analytics', ['segment.com', 'segment.io'], ['analytics.load(']],
+  ['Mixpanel', 'analytics', ['mixpanel.com', 'mxpnl.com'], ['mixpanel.init']],
+  ['Amplitude', 'analytics', ['amplitude.com'], ['amplitude.getInstance', 'amplitude.init']],
+  ['Heap', 'analytics', ['heapanalytics.com', 'heap-api.com'], ['heap.load']],
+  ['PostHog', 'analytics', ['posthog.com', 'i.posthog.com'], ['posthog.init']],
+  ['Plausible', 'analytics (cookieless)', ['plausible.io'], []],
+  ['Matomo', 'analytics', ['matomo.cloud'], ['_paq.push']],
+  ['Adobe Analytics', 'analytics', ['omtrdc.net', '2o7.net', 'demdex.net'], ['s_account']],
+  ['Chartbeat', 'analytics', ['chartbeat.com', 'chartbeat.net'], ['_sf_async_config']],
+  ['Comscore', 'analytics', ['scorecardresearch.com'], ['_comscore']],
+  ['Quantcast', 'advertising', ['quantserve.com', 'quantcount.com'], ['_qevents']],
+  ['New Relic Browser', 'performance monitoring', ['nr-data.net', 'js-agent.newrelic.com'], ['NREUM']],
+  ['Sentry', 'error monitoring', ['sentry.io', 'sentry-cdn.com'], ['Sentry.init']],
+  ['TikTok Pixel', 'advertising', ['analytics.tiktok.com'], ['ttq.load']],
+  ['LinkedIn Insight', 'advertising', ['snap.licdn.com', 'px.ads.linkedin.com'], ['_linkedin_partner_id']],
+  ['X (Twitter) Ads', 'advertising', ['static.ads-twitter.com', 'ads-api.twitter.com', 't.co/i/adsct'], ['twq(']],
+  ['Snap Pixel', 'advertising', ['sc-static.net', 'tr.snapchat.com'], ['snaptr(']],
+  ['Pinterest Tag', 'advertising', ['ct.pinterest.com', 's.pinimg.com/ct'], ['pintrk(']],
+  ['Reddit Pixel', 'advertising', ['redditstatic.com/ads', 'alb.reddit.com'], ['rdt(']],
+  ['Criteo', 'advertising', ['criteo.com', 'criteo.net'], []],
+  ['Taboola', 'advertising', ['taboola.com'], ['_taboola']],
+  ['Outbrain', 'advertising', ['outbrain.com'], ['OBR.extern']],
+  ['Parse.ly', 'analytics', ['parsely.com', 'parse.ly'], ['PARSELY']],
+  ['Amazon Ads', 'advertising', ['amazon-adsystem.com'], ['apstag.init']],
+  ['Magnite (Rubicon)', 'advertising', ['rubiconproject.com'], []],
+  ['PubMatic', 'advertising', ['pubmatic.com'], []],
+  ['Index Exchange', 'advertising', ['casalemedia.com', 'indexww.com'], []],
+  ['OpenX', 'advertising', ['openx.net'], []],
+  ['Xandr (AppNexus)', 'advertising', ['adnxs.com'], []],
+  ['The Trade Desk', 'advertising', ['adsrvr.org'], []],
+  ['33Across', 'advertising', ['33across.com'], []],
+  ['DoubleVerify', 'ad verification', ['doubleverify.com'], []],
+  ['Integral Ad Science', 'ad verification', ['adsafeprotected.com'], []],
+  ['Blockthrough', 'ad recovery', ['btloader.com'], []],
+  ['Permutive', 'data platform', ['permutive.app', 'permutive.com'], []],
+  ['Audigent', 'data platform', ['ad.gt', 'hadronid.net'], []],
+  ['Bombora', 'data platform', ['ml314.com'], []],
+  ['LiveRamp', 'data platform', ['privacymanager.io', 'rlcdn.com'], []],
+  ['Lotame', 'data platform', ['crwdcntrl.net'], []],
+  ['Optable', 'data platform', ['optable.co'], []],
+  ['Sailthru', 'marketing', ['sail-horizon.com', 'sailthru.com'], []],
+  ['HubSpot', 'marketing', ['hs-scripts.com', 'hs-analytics.net', 'hsadspixel.net'], ['_hsq']],
+  ['Intercom', 'marketing', ['intercom.io', 'intercomcdn.com'], []],
+  ['Yandex Metrica', 'analytics', ['mc.yandex.ru', 'mc.yandex.com'], ['ym(']],
+  ['Baidu Tongji', 'analytics', ['hm.baidu.com'], ['_hmt']],
+];
+
+const MULTI_PART_SUFFIXES = new Set(['co.uk', 'org.uk', 'ac.uk', 'com.au', 'net.au', 'co.jp', 'ne.jp', 'or.jp',
+  'com.tw', 'org.tw', 'com.cn', 'com.hk', 'co.kr', 'com.br', 'co.in', 'co.nz', 'com.sg', 'github.io']);
+
+/** Approximate registrable domain (eTLD+1) without the full Public Suffix List. */
+export function siteOf(host) {
+  const parts = host.toLowerCase().replace(/\.$/, '').split('.');
+  if (parts.length <= 2) return parts.join('.');
+  const last2 = parts.slice(-2).join('.');
+  return MULTI_PART_SUFFIXES.has(last2) ? parts.slice(-3).join('.') : last2;
+}
+
+function hostAndPath(url) {
+  try {
+    const u = new URL(url);
+    return { host: u.hostname.toLowerCase(), hp: (u.hostname + u.pathname).toLowerCase() };
+  } catch {
+    return null;
+  }
+}
+
+function matchesSuffix(hp, host, suffix) {
+  if (suffix.includes('/')) return hp.startsWith(suffix) || hp.includes('.' + suffix);
+  return host === suffix || host.endsWith('.' + suffix);
+}
+
+/**
+ * @param {{url:string, scripts:{src?:string, inline?:string}[], resources:string[]}} snap
+ * @returns {{trackers:{name,category,evidence:string[]}[], thirdPartyHosts:string[], counts:object}}
+ */
+export function analyzeTrackers(snap) {
+  const page = hostAndPath(snap.url);
+  const pageSite = page ? siteOf(page.host) : '';
+  const urls = [...new Set([...(snap.scripts || []).map(s => s.src).filter(Boolean), ...(snap.resources || [])])];
+  const inline = (snap.scripts || []).map(s => s.inline || '').join('\n');
+
+  const found = new Map();
+  const add = (name, category, ev) => {
+    if (!found.has(name)) found.set(name, { name, category, evidence: [] });
+    const f = found.get(name);
+    if (!f.evidence.includes(ev) && f.evidence.length < 5) f.evidence.push(ev);
+  };
+
+  const thirdParty = new Set();
+  for (const url of urls) {
+    const p = hostAndPath(url);
+    if (!p || !/^https?:/.test(url)) continue;
+    if (siteOf(p.host) !== pageSite) thirdParty.add(p.host);
+    for (const [name, cat, suffixes] of TRACKERS) {
+      if (suffixes.some(s => matchesSuffix(p.hp, p.host, s))) add(name, cat, p.host);
+    }
+  }
+  for (const [name, cat, , sigs] of TRACKERS) {
+    for (const sig of sigs) if (inline.includes(sig)) add(name, cat, `inline: ${sig}`);
+  }
+
+  const trackers = [...found.values()].sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
+  const byCat = {};
+  for (const t of trackers) byCat[t.category] = (byCat[t.category] || 0) + 1;
+  return {
+    trackers,
+    thirdPartyHosts: [...thirdParty].sort(),
+    counts: { known: trackers.length, thirdPartyHosts: thirdParty.size, byCategory: byCat },
+  };
+}

@@ -1,0 +1,13 @@
+{
+  "name": "doraemius-chrome-extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Structured page and tab reports. No model, no server, no data collection.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/",
+    "check": "node scripts/check-no-network.mjs src && node scripts/check-manifest.mjs",
+    "package": "node scripts/package.mjs"
+  }
+}

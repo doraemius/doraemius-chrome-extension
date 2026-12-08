@@ -1,0 +1,87 @@
+// Injected with chrome.scripting.executeScript({func: takeSnapshot}) on the active tab.
+// Must stay self-contained (no imports, no outer variables): Chrome serializes the function.
+// Reads the page only; changes nothing and sends nothing anywhere.
+
+export function takeSnapshot() {
+  const MAX_TEXT = 400000;
+  const clean = s => (s || '').replace(/\s+/g, ' ').trim();
+  const visible = el => {
+    if (!el.getClientRects().length) return false;
+    const cs = getComputedStyle(el);
+    return cs.visibility !== 'hidden' && cs.display !== 'none';
+  };
+
+  // Main content root: <article>/<main> if substantial, else body.
+  const candidates = [...document.querySelectorAll('article, main, [role="main"]')]
+    .filter(visible)
+    .sort((a, b) => (b.innerText || '').length - (a.innerText || '').length);
+  const bodyLen = (document.body && document.body.innerText || '').length;
+  const root = candidates[0] && (candidates[0].innerText || '').length > bodyLen * 0.3
+    ? candidates[0] : document.body;
+
+  const SKIP = 'nav, header, footer, aside, script, style, noscript, svg, form, [aria-hidden="true"]';
+  const blocks = [];
+  if (root) {
+    root.querySelectorAll('h1, h2, h3, h4, h5, h6, p, li, blockquote, pre, td, dd, figcaption').forEach(el => {
+      if (el.closest(SKIP) && el.closest(SKIP) !== root) return;
+      if (!visible(el)) return;
+      // Avoid double-counting nested blocks (e.g. <p> inside <li>).
+      if (el.parentElement && el.parentElement.closest('p, li, blockquote, pre') && !/^H\d$/.test(el.tagName)) return;
+      const t = clean(el.innerText);
+      if (t) blocks.push({ tag: el.tagName.toLowerCase(), text: t });
+    });
+  }
+  let text = blocks.filter(b => !/^h\d$/.test(b.tag) && b.tag !== 'td').map(b => b.text).join('\n');
+  if (text.length < 200 && root) text = clean(root.innerText); // fallback for div-only pages
+  text = text.slice(0, MAX_TEXT);
+
+  const headings = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')]
+    .filter(visible)
+    .map((h, i) => {
+      if (!h.id) h.dataset.doraemiusAnchor = String(i);
+      return { level: +h.tagName[1], text: clean(h.innerText).slice(0, 200), id: h.id || '', index: i };
+    })
+    .filter(h => h.text)
+    .slice(0, 300);
+
+  const tables = [...document.querySelectorAll('table')]
+    .filter(t => visible(t) && !t.closest('.navbox, .vertical-navbox, .metadata, [role="presentation"], [role="navigation"]') && !t.querySelector('table'))
+    .slice(0, 50).map(t => {
+    const rows = [...t.rows].slice(0, 2000).map(r => [...r.cells].map(c => clean(c.innerText)));
+    const caption = clean(t.caption && t.caption.innerText) || '';
+    return { caption, rows };
+  }).filter(t => t.rows.length >= 2 && Math.max(...t.rows.map(r => r.length)) >= 2);
+
+  const links = [...document.querySelectorAll('a[href]')].slice(0, 5000).map(a => ({
+    href: a.href,
+    text: clean(a.innerText).slice(0, 120),
+  })).filter(l => /^https?:/.test(l.href));
+
+  const images = [...document.images].slice(0, 2000);
+  const scripts = [...document.scripts].slice(0, 500).map(s => s.src
+    ? { src: s.src }
+    : { inline: (s.textContent || '').slice(0, 4000) });
+  const resources = performance.getEntriesByType('resource').slice(0, 3000).map(r => r.name);
+
+  return {
+    url: location.href,
+    title: document.title,
+    lang: document.documentElement.lang || '',
+    capturedAt: new Date().toISOString(),
+    text,
+    blocks: blocks.slice(0, 5000),
+    headings,
+    tables,
+    links,
+    imageCount: images.length,
+    imagesMissingAlt: images.filter(i => !i.hasAttribute('alt')).length,
+    scripts,
+    resources,
+  };
+}
+
+export function scrollToHeading(index, id) {
+  const el = id ? document.getElementById(id) : document.querySelector(`[data-doraemius-anchor="${index}"]`);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  return !!el;
+}

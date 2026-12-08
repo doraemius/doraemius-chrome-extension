@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Doraemius — Page & Tab Reports",
+  "short_name": "Doraemius",
+  "version": "0.1.0",
+  "description": "Structured page and tab reports, tables to CSV, Markdown, tracker check. Free, no sign-in, nothing leaves your browser.",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "scripting", "storage", "sidePanel"],
+  "optional_permissions": ["tabs"],
+  "background": { "service_worker": "src/background.js", "type": "module" },
+  "action": { "default_title": "Open Doraemius report" },
+  "side_panel": { "default_path": "src/sidepanel.html" },
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+  }
+}

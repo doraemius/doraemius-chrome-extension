@@ -42,6 +42,18 @@ Checked 2026-12-07:
 - **Trademark (USPTO search, 2026-12-07):** "doraemius" → **no results**. Control "doraemon" → 6 results: five DORAEMON marks dead/cancelled; one live — **DORAEMON GADGET CAT FROM THE FUTURE**, serial 86508894 (classes 016, 018, 020, 025, 028, 030, 041; Shogakukan-Shueisha Productions) ([USPTO search](https://tmsearch.uspto.gov/)). No live mark in class 009/042 (software). A Chinese court invalidated a look-alike character mark ([ANN](https://www.animenewsnetwork.com/news/2018-05-04/chinese-court-declares-trademark-invalid-for-similarity-to-doraemon/.131198)). Remaining risk: a look-alike/IP complaint → no blue robot-cat look, Tofu/Bubby art only. Not legal advice; USPTO only (no JP/EU/CN search).
 (User Scripts API notes kept for a post-v1 revisit.)
 
+## Changes after Phase 0 (2026-12-07) — see docs/phase0-market-scan.md
+- **Positioning:** headline = "Works on every page, instantly. Free, no sign-in, no limits." Privacy is the proof point and launch hook, not the headline (users complain mostly about reliability, paywalls and login; privacy shows up mainly in research).
+- **Page Report order:** Tables → CSV and Copy as Markdown first (proven non-AI demand: Instant Data Scraper 1M users, 4.9).
+- **Reliability release gate:** Page Report must run on a 50-page fixture set (news, docs, SPA, CJK, YouTube, PDF viewer) with no blank output and no page breakage.
+- **New: Privacy section in Page Report (tracker detection).**
+  - v1: on click (`activeTab`), list known analytics/ad/session-replay scripts and beacons on the page (script `src`, resources loaded so far, inline signatures such as `gtag(`/`fbq(`), plus the count of other third-party hosts. Badge shows the tracker count for that tab after the report runs.
+  - v1.1 (opt-in): automatic per-page badge. Needs optional host access to all sites → separate permission prompt, longer review.
+  - Tracker list: **written by us (Apache-2.0)**. Do not bundle Disconnect or DuckDuckGo Tracker Radar lists — both CC BY-NC-SA ([Disconnect](https://disconnect.me/lists/basicfilter), [Tracker Radar fork](https://github.com/mainzelM/tracker-radar)); EasyPrivacy licence unverified.
+  - Report only, no blocking (blocking = a different single purpose; leave it to uBlock/Privacy Badger).
+- **v1 permissions:** `activeTab`, `scripting`, `storage`, `sidePanel`; `tabs` optional (Tab Report). `alarms`/`notifications` arrive with v1.1.
+- **Code:** zero runtime dependencies, no build step, plain ES modules; tests with `node --test`.
+
 ## Feature set (no model)
 ### A. Structural reports ("artifact"-style, side panel → export HTML/MD)
 - **Page report:** heading outline, readability (Flesch / CJK char-based), word & reading time,
