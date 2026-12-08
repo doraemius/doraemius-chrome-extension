@@ -1,6 +1,7 @@
-# Every change is reviewed by the maintainer.
-*                      @doraemius
+# Every pull request needs one approving review from a person other than its last pusher (branch protection).
+# Pull requests are opened by @doraemius (the agent's account); @jimmypresto (the maintainer) approves.
+*                      @jimmypresto
 # Privacy promise lives here: changes need extra care (see docs/PROMISES.md).
-/manifest.json         @doraemius
-/scripts/check-*.mjs   @doraemius
-/docs/privacy.md       @doraemius
+/manifest.json         @jimmypresto
+/scripts/check-*.mjs   @jimmypresto
+/docs/privacy.md       @jimmypresto

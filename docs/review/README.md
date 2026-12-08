@@ -20,8 +20,12 @@ green means every required review is complete, with evidence.
 
 The table is the code in `scripts/check-review.mjs` (`RULES`); change both together.
 
+**Human approval.** Branch protection also requires one approving review from someone other than the last
+pusher, and a new push dismisses it. The agent opens pull requests as `doraemius`; the maintainer
+(`jimmypresto`) approves, then merges. The footer is the agent's evidence; the approval is a person's decision.
+
 **Automated dependency updates.** A pull request opened by `dependabot[bot]` that changes **only**
-`package.json`, `package-lock.json` or `.github/workflows/*.yml` signs off without a footer: a bot cannot fill
+`package.json`, `package-lock.json` or `.github/workflows/*.yml` passes the sign-off check without a footer (it still needs the human approval): a bot cannot fill
 it in, and the required checks (`verify` with `npm audit`, `e2e`) are its review. If it touches anything else,
 the normal footer is required. Other bots or people get no exception.
 
