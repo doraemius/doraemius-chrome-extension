@@ -13,6 +13,7 @@ mechanism is a wish; add the mechanism or drop the promise.
 | P6 | Exports redact IPs embedded in CDN host names | `redactEmbeddedIp` in all output paths | unit + e2e |
 | P7 | AI info asks **on-device** AI only (the question never goes to a remote AI) | `aiInfoButton` shows only for in-browser / built-in / local kinds | unit test (remote → no button) |
 | P8 | Claims match evidence: each AI finding says seen / likely / possible | `classifyAi` | unit + e2e |
+| P10 | No runtime dependency ever; development tools only from the allowlist, with no known vulnerability | `scripts/check-deps.mjs`, `npm audit` in CI and daily | unit test plants unlisted, banned and runtime packages |
 | P9 | Mainstream sites show no high/medium suspicious signals | tuned on 17 mainstream captures | re-check on new captures |
 
 Changing any row needs a pull request that updates this file and `docs/privacy.md` together

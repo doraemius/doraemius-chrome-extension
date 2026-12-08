@@ -158,7 +158,25 @@ async function testBuild() {
   const md = await env.panel.evaluate('navigator.clipboard.readText()').catch(e => 'ERR ' + e.message);
   check('Copy MD puts Markdown on the clipboard', /# Solar program approved/.test(md) && /\| County/.test(md), md.slice(0, 80).replace(/\n/g, ' | '));
   const badge = await env.sw.evaluate(`chrome.action.getBadgeText({ tabId: ${art.tab} })`);
-  check('toolbar badge shows tracker count', /^\d+/.test(badge), JSON.stringify(badge));
+  const bg = await env.sw.evaluate(`chrome.action.getBadgeBackgroundColor({ tabId: ${art.tab} }).then(c => c.join(','))`);
+  const fg = await env.sw.evaluate(`chrome.action.getBadgeTextColor({ tabId: ${art.tab} }).then(c => c.join(','))`);
+  check('badge on a yellow report: grey badge, number in yellow', /^\d+$/.test(badge) && bg === '95,99,104,255' && fg === '253,214,99,255', `${JSON.stringify(badge)} bg=${bg} fg=${fg}`);
+
+  // Switching tabs: a tab without a report clears the panel and says why; switching back restores its report.
+  const clean = await openTab(env, '/clean.html');
+  const stale = await waitFor(env.panel, `/switched tabs/.test(document.getElementById('status').innerText) && !document.querySelector('#out .score') ? document.getElementById('status').innerText : null`, 5000);
+  check('switching to a tab with no report: old report cleared, panel says a new report is needed', stale, stale || await env.panel.evaluate(`document.getElementById('status').innerText`));
+  await env.sw.evaluate(`chrome.tabs.update(${art.tab}, { active: true }).then(() => 1)`);
+  const back = await waitFor(env.panel, `document.querySelector('#out .score') ? document.body.innerText : null`, 5000);
+  check('switching back to an analyzed tab shows that tab\'s report again', back && /Solar program approved/.test(back), back ? 'report restored' : 'panel empty');
+  await env.sw.evaluate(`chrome.tabs.update(${clean.tab}, { active: true }).then(() => 1)`);
+  await waitFor(env.panel, `!document.querySelector('#out .score')`, 5000);
+  await analyze(env);
+  const g = await env.sw.evaluate(`Promise.all([chrome.action.getBadgeText({ tabId: ${clean.tab} }), chrome.action.getBadgeBackgroundColor({ tabId: ${clean.tab} })]).then(([t, c]) => t + ' ' + c.join(','))`);
+  check('badge on an all-green report: green check', g === '✓ 30,142,62,255', g);
+  await env.sw.evaluate(`chrome.tabs.remove(${clean.tab}).then(() => 1)`);
+  await env.sw.evaluate(`chrome.tabs.update(${art.tab}, { active: true }).then(() => 1)`);
+  await waitFor(env.panel, `document.querySelector('#out .score')`, 5000);
 
   // 2. Remote AI: direct provider call + disguised streaming proxy, caught by Watch live.
   const rem = await openTab(env, '/ai-remote.html');
@@ -246,6 +264,8 @@ async function testBuild() {
   await sh.page.evaluate(`document.getElementById('pop').click()`);
   await sleep(4500);
   const shRep = await exportJson(env);
+  const rb = await env.sw.evaluate(`Promise.all([chrome.action.getBadgeText({ tabId: ${sh.tab} }), chrome.action.getBadgeBackgroundColor({ tabId: ${sh.tab} }), chrome.action.getBadgeTextColor({ tabId: ${sh.tab} })]).then(([t, b, f]) => t + ' bg=' + b.join(',') + ' fg=' + f.join(','))`);
+  check('badge on a red report: grey badge, number in red', /^(\d+|99\+|!) bg=95,99,104,255 fg=242,139,130,255$/.test(rb), rb);
   debug('shady report url:', shRep && (shRep.url || shRep.data?.url), '| status =', await env.panel.evaluate(`document.getElementById('status').innerText`), '| tabs =', await env.sw.evaluate(`chrome.tabs.query({}).then(t => t.map(x => x.id + (x.active ? '*' : '') + ' ' + x.url.slice(-20) + ' opener=' + x.openerTabId).join(' ; '))`));
   if (!shRep) debug('shady panel::', (await panelText(env)).slice(0, 300).replace(/\n/g, ' | '));
   const f = (shRep?.data.signals.findings || []).map(x => `${x.severity}:${x.title}`);

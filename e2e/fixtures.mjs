@@ -73,6 +73,7 @@ const PAGES = {
   '/spa.html': () => page('SPA home', `<h1 id="h">Home</h1><p>${TEXT}</p><button id="nav">Next</button>
     <script>document.getElementById('nav').onclick = () => { history.pushState({}, '', '/spa/page2'); document.getElementById('h').textContent = 'Page two'; document.title = 'SPA page two'; };</script>`),
 
+  '/clean.html': () => page('Clean', `<h1>Plain page</h1><p>${TEXT}</p>`),
   '/other.html': () => page('Other', `<h1>Other</h1><p>${TEXT}</p>`),
   '/frame.html': () => page('ad', 'ad'),
 };

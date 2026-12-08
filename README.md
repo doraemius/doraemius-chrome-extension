@@ -3,7 +3,9 @@
 Structured, AI-style reports about the page you're on and the tabs you have open.
 **No model, no server, no account, no data collection.** Everything runs in your browser.
 
-## Features (v0.6)
+## Features (v0.7)
+Full list with how each is verified: [docs/FEATURES.md](docs/FEATURES.md).
+
 - **Analyze** (toolbar icon or Alt+Shift+D): traffic-light scorecard (Trackers · Signals · AI · Third parties),
   tables → CSV / Markdown, key sentences (word for word from the page), keywords, outline, reading stats
   (English and CJK), dates/prices/contacts, links, **Privacy** (known trackers; the badge shows the count).
@@ -32,6 +34,8 @@ Structured, AI-style reports about the page you're on and the tabs you have open
   Checked against captures of 9 shady and 17 mainstream sites: no high or medium findings on the mainstream ones.
 - **Tabs**: topic groups, duplicates (close in one click), stale tabs, Chrome tab groups. Needs the optional
   `tabs` permission.
+- **Toolbar badge**: green ✓ when the report is all green; otherwise grey with the number of findings in
+  yellow or red. The panel follows the active tab: switching tabs shows that tab's report or says a new one is needed.
 - **Export** as one self-contained HTML file or JSON. History keeps your last 25 reports locally.
 
 ## Privacy guarantees
@@ -56,6 +60,7 @@ Load for testing: `chrome://extensions` → Developer mode → **Load unpacked**
 
 Docs: [Architecture](docs/ARCHITECTURE.md) · [Promises](docs/PROMISES.md) · [Testing](docs/TESTING.md) ·
 [Evidence log](docs/EVIDENCE.md) · [Security TODO](docs/TODO-security.md) · [Contributing](CONTRIBUTING.md) ·
+[Features](docs/FEATURES.md) · [Design](docs/DESIGN.md) · [Reviews](docs/review/README.md) · [CVE](docs/review/CVE.md) ·
 [Agents](AGENTS.md) · [Donate](DONATE.md)
 
 ## Licence

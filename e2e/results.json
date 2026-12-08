@@ -1,20 +1,20 @@
 {
-  "when": "2026-12-08T07:57:53.461Z",
-  "extension": "0.6.2",
-  "commit": "d3751e6",
-  "chrome": "mac_arm-156.0.8078.47",
-  "pass": 39,
-  "total": 39,
+  "when": "2026-12-08T08:20:41.593Z",
+  "extension": "0.7.0",
+  "commit": "8550290",
+  "chrome": "mac_arm-158.0.8127.107",
+  "pass": 43,
+  "total": 43,
   "results": [
     {
       "feature": "side panel opens (real panel, real window)",
       "ok": true,
-      "evidence": "lbkhologlcbkajfpakkcgilmolhmibok"
+      "evidence": "jbphdambphhphbfmkdhighpdghgmdjdb"
     },
     {
       "feature": "Analyze produces a report with scorecard",
       "ok": true,
-      "evidence": "Version 0.6.2 |  | Analyze | Tabs | History | Solar program approved — Daily News |  | www.dailynews-demo.com/article.html · 12/7/2026"
+      "evidence": "Version 0.7.0 |  | Analyze | Tabs | History | Solar program approved — Daily News |  | www.dailynews-demo.com/article.html · 12/8/2026"
     },
     {
       "feature": "Save JSON downloads a file from the side panel",
@@ -57,9 +57,24 @@
       "evidence": "# Solar program approved — Daily News |  | Source: <http://www.dailynews-demo.com/ar"
     },
     {
-      "feature": "toolbar badge shows tracker count",
+      "feature": "badge on a yellow report: grey badge, number in yellow",
       "ok": true,
-      "evidence": "\"2\""
+      "evidence": "\"2\" bg=95,99,104,255 fg=253,214,99,255"
+    },
+    {
+      "feature": "switching to a tab with no report: old report cleared, panel says a new report is needed",
+      "ok": true,
+      "evidence": "You switched tabs, so the previous report was cleared (it was for another tab). To analyze this tab, click the D icon in the toolbar (or press Alt+Shift+D)."
+    },
+    {
+      "feature": "switching back to an analyzed tab shows that tab's report again",
+      "ok": true,
+      "evidence": "report restored"
+    },
+    {
+      "feature": "badge on an all-green report: green check",
+      "ok": true,
+      "evidence": "✓ 30,142,62,255"
     },
     {
       "feature": "Watch live: direct AI provider call (Mistral) detected",
@@ -152,6 +167,11 @@
       "evidence": "registered=0"
     },
     {
+      "feature": "badge on a red report: grey badge, number in red",
+      "ok": true,
+      "evidence": "6 bg=95,99,104,255 fg=242,139,130,255"
+    },
+    {
       "feature": "signal: title names a different domain",
       "ok": true,
       "evidence": "medium:New tabs opened from this page; high:Password form sends to another site or insecurely; high:Password field on an unencrypted page; medium:Page title names a different website; medium:Hidden third-party frames; medium:Links that go through ad redirects; info:New-tab links without noopener"
@@ -174,7 +194,7 @@
     {
       "feature": "SPA address change: report refreshed for the new address",
       "ok": true,
-      "evidence": "Version 0.6.2 |  | Analyze | Tabs | History | SPA page two |  | www.dailynews-demo.com/spa/page2 · 12/7/2026, 11:57:25 PM |  | Trackers | Signals | 2 | AI | Third parties |  | AI model runni"
+      "evidence": "Version 0.7.0 |  | Analyze | Tabs | History | SPA page two |  | www.dailynews-demo.com/spa/page2 · 12/8/2026, 12:20:13 AM |  | Trackers | Signals | 2 | AI | Third parties |  | AI model runni"
     },
     {
       "feature": "Tabs report finds duplicate tabs",
@@ -194,7 +214,7 @@
     {
       "feature": "History lists saved reports",
       "ok": true,
-      "evidence": "14 saved"
+      "evidence": "16 saved"
     },
     {
       "feature": "shipped build without toolbar click: panel explains to click the D icon (no crash)",

@@ -1,6 +1,6 @@
 {
   "name": "doraemius-chrome-extension",
-  "version": "0.6.2",
+  "version": "0.7.0",
   "private": true,
   "description": "Structured page and tab reports. No model, no server, no data collection.",
   "license": "Apache-2.0",
@@ -11,10 +11,13 @@
     "lint": "eslint .",
     "typecheck": "tsc -p .",
     "check": "node scripts/check-no-network.mjs src && node scripts/check-manifest.mjs && node scripts/build-probe.mjs --check",
-    "verify": "npm run lint && npm run typecheck && npm run check && npm run coverage",
+    "verify": "npm run lint && npm run typecheck && npm run check && npm run deps && npm run coverage",
     "e2e": "node e2e/run.mjs",
-    "e2e:install": "npx @puppeteer/browsers install chrome@stable",
-    "package": "node scripts/package.mjs"
+    "e2e:install": "node scripts/install-cft.mjs",
+    "package": "node scripts/package.mjs",
+    "deps": "node scripts/check-deps.mjs",
+    "audit": "npm audit --audit-level=low && npm audit signatures",
+    "runtime": "node scripts/check-runtime.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -25,6 +28,6 @@
     "typescript": "^7.0.2"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=26"
   }
 }

@@ -6,6 +6,9 @@ so nobody has to rediscover them.
 ## Verification runs
 | Date | Extension | What | Result |
 |---|---|---|---|
+| 2026-12-08 | 0.7.0 | `npm run e2e` on Chrome for Testing 158 | 43/43 |
+| 2026-12-08 | 0.7.0 | `npm run verify` + `npm run audit` | 82 unit tests; 0 vulnerabilities; 18 packages with verified attestations |
+| 2026-12-08 | 0.7.0 | review sign-off on the untouched PR template | not signed off (3 incomplete), as expected |
 | 2026-12-07 | 0.6.2 | `npm run e2e`, two consecutive runs | 39/39 both; no stray browsers |
 | 2026-12-07 | 0.6.2 | planted control `PLANT=async-listener` | 29/39 (10 red, as expected) |
 | 2026-12-07 | 0.6.2 | `npm run verify` | lint 0, types 0, guards pass, 73 unit tests, coverage 98.8 % lines / 82 % branches |
@@ -44,6 +47,9 @@ Latest per-check results: `e2e/results.json`.
 - A JSON file may still be writing when it appears → retry the parse.
 
 ## Rejected approaches
+- `@puppeteer/browsers` to download Chrome for Testing: replaced by `scripts/install-cft.mjs` (built-in fetch).
+- Dependabot metadata action to detect CVE PRs: replaced by comparing `npm audit` of base and head lockfiles
+  (no third-party action, no code from the PR runs).
 - Puppeteer/Playwright as a dependency: not needed; a 60-line CDP client keeps the repo dependency-free.
 - Asking the remote AI "AI info": would send a question to a third party; violates P1/P7.
 

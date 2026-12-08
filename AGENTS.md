@@ -1,6 +1,8 @@
 # Instructions for coding agents (and humans in a hurry)
 
 Read these first, in order: [docs/PROMISES.md](docs/PROMISES.md) (what must never break),
+[docs/FEATURES.md](docs/FEATURES.md) (what exists and how it is verified), [docs/DESIGN.md](docs/DESIGN.md) (UI rules),
+[docs/review/README.md](docs/review/README.md) (reviews and sign-off),
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (where things live), [docs/TESTING.md](docs/TESTING.md)
 (how to prove a change).
 
@@ -18,4 +20,8 @@ Read these first, in order: [docs/PROMISES.md](docs/PROMISES.md) (what must neve
    what the evidence can prove (`seen` / `likely` / `possible`).
 7. **Edit `src/content/ai-probe.js`, never `ai-probe-auto.js`**; regenerate with `node scripts/build-probe.mjs`.
 8. **Record what you learn**: a bug found, a limit of Chrome, a rejected approach → `docs/EVIDENCE.md`.
-9. Do not commit page captures (HAR/MHTML), cookies, or anything from a real person's browsing.
+9. **Fill the review footer** in the pull request (docs/review/README.md): run each required checklist,
+   write real evidence; `incomplete`/`failing` when true. The *Agentic review sign-off* check enforces it.
+10. **Dependencies**: none at runtime; development tools only via docs/review/DEPENDENCY.md and `deps-policy.json`.
+11. **CVE patches**: docs/review/CVE.md; label `cve-fix` only when the change just patches a vulnerability.
+12. Do not commit page captures (HAR/MHTML), cookies, or anything from a real person's browsing.

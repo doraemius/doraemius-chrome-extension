@@ -4,12 +4,13 @@ Three layers. Each catches a different kind of defect; none replaces another.
 
 | Layer | Command | Runs | Catches |
 |---|---|---|---|
-| Static | `npm run lint`, `npm run typecheck`, `npm run check` | seconds | wrong API use, undefined names, async message listeners, any network API, extra permission, stale generated probe |
-| Unit | `npm test` / `npm run coverage` | ~1 s, 73 tests | detection rules, scoring, text tools, redaction, guards (each with planted cases) |
-| End to end | `npm run e2e` | ~2 min, 39+ checks | the real extension in Chrome for Testing: real side panel, real clicks, real downloads, clipboard, permissions, worker ↔ panel messages |
+| Static | `npm run lint`, `typecheck`, `check`, `deps`, `audit`, `runtime` | seconds | wrong API use, undefined names, async message listeners, any network API, extra permission, stale generated probe, unlisted/banned dependency, known vulnerability, unsupported Node |
+| Unit | `npm test` / `npm run coverage` | ~1 s, 82 tests | detection rules, scoring, text tools, redaction, guards (each with planted cases) |
+| End to end | `npm run e2e` | ~2 min, 43 checks | the real extension in Chrome for Testing: real side panel, real clicks, real downloads, clipboard, permissions, worker ↔ panel messages |
 
-`npm run verify` = static + unit with coverage gate (lines 95 %, branches 80 %, functions 90 % of `src/lib`).
-CI (`.github/workflows/ci.yml`) runs `verify`, then `e2e`, on every pull request.
+`npm run verify` = lint, types, guards, dependency policy, unit with coverage gate (lines 95 %, branches 80 %, functions 90 % of `src/lib`).
+CI (`.github/workflows/ci.yml`) runs `verify` + `npm audit` + runtime check, then `e2e`, on every pull request and push to main;
+`review.yml` runs the agentic review sign-off. Chrome for Testing comes from `npm run e2e:install` (built-in fetch, current Stable).
 
 ## How the end-to-end harness works
 - `e2e/cdp.mjs`: tiny DevTools-protocol client (Node's built-in WebSocket; no Puppeteer). Picks a free port,
@@ -24,7 +25,7 @@ CI (`.github/workflows/ci.yml`) runs `verify`, then `e2e`, on every pull request
   with its evidence). `E2E_DEBUG=1` prints per-step telemetry.
 
 ## Proving the tests can fail (controls)
-- `PLANT=async-listener npm run e2e` rebuilds bug E1 in a throwaway copy: 10 checks must go red (last run: 29/39).
+- `PLANT=async-listener npm run e2e` rebuilds bug E1 in a throwaway copy: 10 checks must go red (last run: 29/39 on the 39-check suite).
 - Unit tests plant a beacon, an allow-marked WebSocket, and a host permission into the guards.
 - Coverage gate: setting lines to 100 % makes `npm run coverage` exit 1.
 - Negative controls inside e2e: a model loaded before Analyze is **not** seen without "Watch from page load";

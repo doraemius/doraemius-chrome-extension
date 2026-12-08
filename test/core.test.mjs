@@ -624,3 +624,82 @@ test('panel message listener is not async (a returned promise would answer backg
   const src = readFileSync(new URL('../src/sidepanel.js', import.meta.url), 'utf8');
   assert.ok(!/onMessage\.addListener\(\s*async/.test(src));
 });
+
+// --- toolbar badge: green when clean, grey with a coloured number otherwise ---
+test('badge: all-green report shows a green check', async () => {
+  const { badgeFor } = await import('../src/lib/badge.js');
+  const b = badgeFor({ overall: 'green', cats: [{ level: 'green', count: 0 }] });
+  assert.equal(b.text, '✓'); assert.equal(b.bg, '#1e8e3e'); assert.equal(b.fg, '#ffffff');
+});
+test('badge: yellow report is grey with a yellow count of the yellow findings', async () => {
+  const { badgeFor } = await import('../src/lib/badge.js');
+  const b = badgeFor({ overall: 'yellow', cats: [{ level: 'yellow', count: 3 }, { level: 'yellow', count: 2 }, { level: 'green', count: 9 }] });
+  assert.equal(b.text, '5'); assert.equal(b.bg, '#5f6368'); assert.equal(b.fg, '#fdd663');
+});
+test('badge: red report counts only red findings, red text on grey; caps at 99+', async () => {
+  const { badgeFor } = await import('../src/lib/badge.js');
+  const b = badgeFor({ overall: 'red', cats: [{ level: 'red', count: 120 }, { level: 'yellow', count: 4 }] });
+  assert.equal(b.text, '99+'); assert.equal(b.bg, '#5f6368'); assert.equal(b.fg, '#f28b82');
+  assert.equal(badgeFor({ overall: 'red', cats: [{ level: 'red', count: 0 }] }).text, '!');
+});
+
+// --- agentic review footer (scripts/check-review.mjs) ---
+const FOOT = rows => `Body\n\n<!-- agentic-review -->\n| Review | Status | Evidence |\n|---|---|---|\n${rows.map(r => `| ${r.join(' | ')} |`).join('\n')}\n`;
+test('review: required reviews come from the changed paths', async () => {
+  const { requiredReviews } = await import('../scripts/check-review.mjs');
+  assert.deepEqual(requiredReviews(['docs/TESTING.md']), ['docs']);
+  assert.deepEqual(requiredReviews(['src/lib/network.js']), ['docs', 'feature', 'test']);
+  assert.deepEqual(requiredReviews(['src/sidepanel.css']), ['design', 'docs', 'feature', 'test']);
+  assert.deepEqual(requiredReviews(['manifest.json']), ['arch', 'docs', 'feature', 'privacy', 'test']);
+  assert.deepEqual(requiredReviews(['package-lock.json']), ['dependency', 'docs', 'test']);
+  assert.deepEqual(requiredReviews(['package-lock.json'], { cveFix: true }), ['cve', 'dependency', 'test']);
+});
+test('review: complete footer signs off; missing, incomplete, failing and unexplained omissions do not', async () => {
+  const { checkReview } = await import('../scripts/check-review.mjs');
+  const files = ['src/lib/network.js'];
+  const ok = checkReview(FOOT([['feature', 'done', 'docs/review/FEATURE.md all items'], ['test', 'done', 'unit 77, e2e 43/43'], ['docs', 'omitted', 'no behaviour change visible to users']]), files);
+  assert.equal(ok.signedOff, true, ok.problems.join('; '));
+  assert.equal(checkReview('no footer', files).signedOff, false);
+  const miss = checkReview(FOOT([['feature', 'done', 'x'], ['docs', 'done', 'x']]), files);
+  assert.match(miss.problems.join(), /test: missing/);
+  assert.match(checkReview(FOOT([['feature', 'incomplete', 'x'], ['test', 'done', 'x'], ['docs', 'done', 'x']]), files).problems.join(), /feature: incomplete/);
+  assert.match(checkReview(FOOT([['feature', 'done', 'x'], ['test', 'failing', 'e2e 41/43'], ['docs', 'done', 'x']]), files).problems.join(), /test: failing/);
+  assert.match(checkReview(FOOT([['feature', 'done', 'x'], ['test', 'done', 'x'], ['docs', 'omitted', '']]), files).problems.join(), /docs: omitted without a reason/);
+  assert.match(checkReview(FOOT([['feature', 'done', ''], ['test', 'done', 'x'], ['docs', 'done', 'x']]), files).problems.join(), /feature: done without evidence/);
+});
+test('review: test and privacy reviews can never be omitted', async () => {
+  const { checkReview } = await import('../scripts/check-review.mjs');
+  const r = checkReview(FOOT([['feature', 'done', 'x'], ['test', 'omitted', 'trivial'], ['docs', 'done', 'x']]), ['src/lib/network.js']);
+  assert.match(r.problems.join(), /test: cannot be omitted/);
+});
+
+// --- dependency policy (scripts/check-deps.mjs) ---
+test('deps: real package.json passes; unlisted, banned and runtime dependencies fail', async () => {
+  const { checkDeps } = await import('../scripts/check-deps.mjs');
+  const fs = await import('node:fs');
+  const policy = JSON.parse(fs.readFileSync(new URL('../deps-policy.json', import.meta.url), 'utf8'));
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.deepEqual(checkDeps(pkg, policy), []);
+  assert.match(checkDeps({ ...pkg, devDependencies: { ...pkg.devDependencies, 'left-pad': '1' } }, policy).join(), /left-pad: not in deps-policy/);
+  assert.match(checkDeps({ ...pkg, devDependencies: { ...pkg.devDependencies, jest: '1' } }, policy).join(), /jest: banned/);
+  assert.match(checkDeps({ ...pkg, dependencies: { tiny: '1' } }, policy).join(), /tiny: runtime dependency/);
+});
+
+// --- runtime and CVE automation ---
+test('runtime: supported LTS passes; EOL, near-EOL, non-LTS and unknown fail', async () => {
+  const { checkRuntime } = await import('../scripts/check-runtime.mjs');
+  const s = { v26: { lts: '2026-10-28', end: '2029-04-30' }, v22: { lts: '2024-10-29', end: '2027-04-30' }, v20: { lts: '2023-10-24', end: '2026-04-30' }, v27: { start: '2027-04-22', end: '2030-04-30' } };
+  const today = new Date('2026-12-08');
+  assert.deepEqual(checkRuntime('26', s, today), []);
+  assert.match(checkRuntime('20', s, today).join(), /end of life since/);
+  assert.match(checkRuntime('22', s, new Date('2027-03-01')).join(), /days/);
+  assert.match(checkRuntime('27', s, today).join(), /not an LTS/);
+  assert.match(checkRuntime('99', s, today).join(), /not in the release schedule/);
+});
+test('cve-diff: advisories gone in head are fixes; new or unchanged ones are not', async () => {
+  const { fixedAdvisories } = await import('../scripts/cve-diff.mjs');
+  const adv = (...urls) => ({ vulnerabilities: { pkg: { via: urls.map(url => ({ url, title: 't' })) }, other: { via: ['pkg'] } } });
+  assert.deepEqual(fixedAdvisories(adv('GHSA-a', 'GHSA-b'), adv('GHSA-b')), ['GHSA-a']);
+  assert.deepEqual(fixedAdvisories(adv('GHSA-b'), adv('GHSA-b', 'GHSA-c')), []);
+  assert.deepEqual(fixedAdvisories({}, {}), []);
+});

@@ -1,8 +1,12 @@
+# Every pull request and every push to main: all checks and the full end-to-end suite.
+# Required status checks (set in branch protection, see docs/review/README.md):
+#   "verify", "e2e", "Agentic review sign-off"
 name: CI
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -11,24 +15,31 @@ concurrency:
 
 jobs:
   verify:
-    name: lint · types · guards · unit tests + coverage
+    name: verify
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - run: npm run verify
+        with: { node-version-file: .nvmrc, check-latest: true, cache: npm }
+      - run: npm ci --ignore-scripts
+      - name: lint · types · privacy guards · dependency policy · unit tests + coverage gate
+        run: npm run verify
+      - name: known vulnerabilities and registry signatures
+        run: npm run audit
+      - name: runtime is a supported Node LTS
+        run: npm run runtime
 
   e2e:
-    name: end-to-end (real extension in Chrome for Testing)
+    name: e2e
     runs-on: ubuntu-latest
     needs: verify
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
+        with: { node-version-file: .nvmrc, check-latest: true, cache: npm }
+      - run: npm ci --ignore-scripts
       - run: npm run e2e:install
       - run: npm run e2e
         env: { E2E_DEBUG: '1' }

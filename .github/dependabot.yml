@@ -1,10 +1,17 @@
+# Version updates weekly (grouped). Security updates are separate pull requests opened as soon as an
+# advisory is published (enable "Dependabot security updates" in the repository settings);
+# cve-label.yml labels those `cve-fix`.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly }
+    labels: [dependencies]
     groups:
-      dev-tools: { patterns: ['*'] }
+      dev-tools:
+        applies-to: version-updates
+        patterns: ['*']
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    labels: [dependencies]

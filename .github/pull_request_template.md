@@ -1,16 +1,21 @@
 ## What and why
-<!-- One paragraph. Link the issue: Fixes #123 -->
+<!-- One paragraph. Link the issue: Fixes #123. For a CVE patch, add the `cve-fix` label (docs/review/CVE.md). -->
 
-## Test first (TDD)
-- [ ] I wrote or changed a test that **failed before** this change (name it: `...`)
-- [ ] It passes now; `npm run verify` is green locally
-- [ ] Browser-facing change: `npm run e2e` passes, and `e2e/results.json` is updated
-- [ ] New detection: added a planted positive **and** a negative control (see docs/TESTING.md)
+## How it was tested
+<!-- The test that failed before this change, the commands run, the numbers. Manual-only checks done or not done. -->
 
-## Promises (docs/PROMISES.md)
-- [ ] No new network call, permission, remote code, or data leaving the device
-- [ ] If a permission or stored data changed, docs/privacy.md is updated in this PR
+---
+Reviews required for your changed files: docs/review/README.md. Fill one row per review; the
+**Agentic review sign-off** check reads this table. Status: `done` (with evidence) · `omitted` (with reason;
+not allowed for test, privacy, cve) · `incomplete` · `failing`.
 
-## Docs
-- [ ] README / docs/ARCHITECTURE.md / docs/TESTING.md updated if behaviour or structure changed
-- [ ] CHANGELOG entry
+<!-- agentic-review -->
+| Review | Status | Evidence |
+|---|---|---|
+| arch | omitted | not applicable: reason |
+| feature | incomplete | |
+| design | omitted | not applicable: reason |
+| test | incomplete | |
+| privacy | omitted | not applicable: reason |
+| dependency | omitted | not applicable: reason |
+| docs | incomplete | |

@@ -5,7 +5,7 @@ import { mkdtempSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// Chrome for Testing binary: $CFT, else the newest one installed by `npx @puppeteer/browsers install chrome@stable`
+// Chrome for Testing binary: $CFT, else the newest one installed by `npm run e2e:install`
 // (regular Chrome builds no longer honour --load-extension; Chrome for Testing does).
 export const CFT = process.env.CFT || findCft();
 function findCft() {
@@ -16,7 +16,7 @@ function findCft() {
     'chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
     'chrome-linux64/chrome',
   ]) if (existsSync(join(base, d, rel))) return join(base, d, rel);
-  throw new Error('Chrome for Testing not found: run `npx @puppeteer/browsers install chrome@stable` or set CFT');
+  throw new Error('Chrome for Testing not found: run `npm run e2e:install` or set CFT');
 }
 
 /** @param {{extDir: string, args?: string[], headless?: boolean, port?: number}} opts */

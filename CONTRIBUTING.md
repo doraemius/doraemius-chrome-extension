@@ -11,7 +11,8 @@ Thanks for helping. The short version: **test first, keep the promises, keep it 
      fixture page in `e2e/fixtures.mjs`, run `npm run e2e`.
 4. **Green:** smallest change that passes.
 5. **Refactor**, then `npm run verify` (and `npm run e2e` when relevant).
-6. Open a pull request; the template's checklist is the review checklist. CI runs both suites.
+6. Open a pull request and fill the **review footer** (docs/review/README.md). CI runs every gate; the
+   *Agentic review sign-off* check must be green. All three checks are required to merge.
 
 ## Quality bar
 | Gate | Command | Fails when |
@@ -19,6 +20,8 @@ Thanks for helping. The short version: **test first, keep the promises, keep it 
 | Lint | `npm run lint` | ESLint (strict flat config), incl. no `async` onMessage listener |
 | Types | `npm run typecheck` | TypeScript checks the JavaScript (`checkJs`) |
 | Privacy guards | `npm run check` | network API, extra permission, runtime dependency, stale probe build |
+| Dependencies | `npm run deps`, `npm run audit` | package not on `deps-policy.json`, banned, runtime dependency, known vulnerability, bad signature |
+| Runtime | `npm run runtime` | `.nvmrc` Node line is not LTS or within 90 days of end of life |
 | Unit + coverage | `npm run coverage` | a test fails, or `src/lib` lines < 95 %, branches < 80 %, functions < 90 % |
 | End to end | `npm run e2e` | any of the feature checks in `e2e/run.mjs` fails |
 

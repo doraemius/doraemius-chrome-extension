@@ -6,6 +6,8 @@ import { analyzeNetwork, mergeRequests } from './lib/network.js';
 import { analyzeTrackers } from './lib/trackers.js';
 import { toCsv, tableToMarkdown, snapshotToMarkdown, escapeHtml } from './lib/format.js';
 import { REPORT_CSS } from './lib/report-css.js';
+import { badgeFor } from './lib/badge.js';
+import { scorePage } from './lib/score.js';
 
 const $ = id => document.getElementById(id);
 const out = $('out');
@@ -75,6 +77,8 @@ async function workerExec(fn, tabId, args = []) {
   return res.result;
 }
 
+// Shown when the user switches to a tab that has no report: the previous report belongs to another tab.
+const SWITCHED = 'You switched tabs, so the previous report was cleared (it was for another tab). To analyze this tab, click the D icon in the toolbar (or press Alt+Shift+D).';
 const NEED_CLICK = 'To analyze this page, click the D icon in the toolbar (or press Alt+Shift+D). Chrome\'s own pages can\'t be analyzed.';
 
 function explain(msg) {
@@ -91,9 +95,10 @@ function updateBadge(tabId, report) {
   const n = report.data.privacy.counts.known;
   const ai = report.data.network ? report.data.network.ai.filter(a => a.kind === 'direct AI API call').length : 0;
   const high = report.data.signals ? report.data.signals.counts.high : 0;
-  const text = (n ? String(n) : '') + (high ? '!' : '');
-  chrome.action.setBadgeText({ tabId, text });
-  chrome.action.setBadgeBackgroundColor({ tabId, color: high ? '#c0392b' : n ? '#d68910' : '#5f6368' });
+  const b = badgeFor(scorePage(report.data));
+  chrome.action.setBadgeText({ tabId, text: b.text });
+  chrome.action.setBadgeBackgroundColor({ tabId, color: b.bg });
+  chrome.action.setBadgeTextColor({ tabId, color: b.fg });
   const bits = [n ? `${n} known tracker${n === 1 ? '' : 's'}` : 'no known trackers', ai ? `${ai} direct AI service call${ai === 1 ? '' : 's'}` : '',
     high ? `${high} high-risk signal${high === 1 ? '' : 's'}` : ''].filter(Boolean);
   chrome.action.setTitle({ tabId, title: `Doraemius — ${bits.join(', ')}` });
@@ -375,7 +380,7 @@ chrome.tabs.onActivated.addListener(async ({ tabId }) => {
     }
   }
   if (watchTimer) stopWatch();
-  loadActiveSnapshot().then(ok => { if (!ok && current && current.kind === 'page') clearStale(NEED_CLICK); });
+  loadActiveSnapshot().then(ok => { if (!ok && current && current.kind === 'page') clearStale(SWITCHED); });
 });
 
 // Navigation in the analysed tab makes the shown report stale: clear it.
