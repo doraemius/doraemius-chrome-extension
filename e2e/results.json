@@ -1,0 +1,225 @@
+{
+  "when": "2026-12-08T08:56:14.283Z",
+  "extension": "0.8.0",
+  "commit": "a58fce0",
+  "chrome": "mac_arm-158.0.8127.107",
+  "pass": 43,
+  "total": 43,
+  "results": [
+    {
+      "feature": "side panel opens (real panel, real window)",
+      "ok": true,
+      "evidence": "mgpobbmbpcbacibnappgmfdbaclbgbpo"
+    },
+    {
+      "feature": "Analyze produces a report with scorecard",
+      "ok": true,
+      "evidence": "Version 0.8.0 |  | Analyze | History | Solar program approved — Daily News |  | www.dailynews-demo.com/article.html · 12/8/2026, 12:"
+    },
+    {
+      "feature": "Save JSON downloads a file from the side panel",
+      "ok": true,
+      "evidence": "Solar program approved — Daily News"
+    },
+    {
+      "feature": "known trackers found (Google Analytics, Meta)",
+      "ok": true,
+      "evidence": "Meta Pixel, Google Analytics"
+    },
+    {
+      "feature": "table extracted (4 data rows)",
+      "ok": true,
+      "evidence": "[\"Alpha\",\"$1,200\",\"340\"]"
+    },
+    {
+      "feature": "IP inside CDN host name redacted in saved report",
+      "ok": true,
+      "evidence": "\"thirdPartyHosts\":[\"[ip]_s-[ip]_ts-1-clientt"
+    },
+    {
+      "feature": "keywords and key sentences present",
+      "ok": true,
+      "evidence": "1,200 installation, apply rebate, battery storage, bills everyone, city council"
+    },
+    {
+      "feature": "Save HTML downloads a self-contained report",
+      "ok": true,
+      "evidence": "12206 bytes"
+    },
+    {
+      "feature": "Tables → CSV downloads, formula neutralized",
+      "ok": true,
+      "evidence": "﻿County,Rebate,Homes\r | Alpha,\"$1,200\",340\r | Beta,$900,210\r | Gamma,\"$1,500\",95\r | Delt"
+    },
+    {
+      "feature": "Copy MD puts Markdown on the clipboard",
+      "ok": true,
+      "evidence": "# Solar program approved — Daily News |  | Source: <http://www.dailynews-demo.com/ar"
+    },
+    {
+      "feature": "badge on a yellow report: grey badge, number in yellow",
+      "ok": true,
+      "evidence": "\"2\" bg=95,99,104,255 fg=253,214,99,255"
+    },
+    {
+      "feature": "switching to a tab with no report: old report cleared, panel says a new report is needed",
+      "ok": true,
+      "evidence": "You switched tabs, so the previous report was cleared (it was for another tab). To analyze this tab, click the D icon in the toolbar (or press Alt+Shift+D)."
+    },
+    {
+      "feature": "switching back to an analyzed tab shows that tab's report again",
+      "ok": true,
+      "evidence": "report restored"
+    },
+    {
+      "feature": "badge on an all-green report: green check",
+      "ok": true,
+      "evidence": "✓ 30,142,62,255"
+    },
+    {
+      "feature": "Watch live: direct AI provider call (Mistral) detected",
+      "ok": true,
+      "evidence": "Remote AI service, called from your browser (seen); Remote AI through the site's own server (possible)"
+    },
+    {
+      "feature": "streamed reply through site proxy detected (/api/sync-state, event-stream)",
+      "ok": true,
+      "evidence": "www.dailynews-demo.com/api/sync-state (text/event-stream, 2.9 s)"
+    },
+    {
+      "feature": "local engine: Ollama on localhost:11434 named",
+      "ok": true,
+      "evidence": "Ollama:localhost:11434/api/tags; Ollama-style API under another name:www.dailynews-demo.com/api/chat; WebSocket to your computer:localhost:11434 ×1"
+    },
+    {
+      "feature": "limit holds: Chrome hides the NDJSON content type, so no NDJSON label appears",
+      "ok": true,
+      "evidence": ""
+    },
+    {
+      "feature": "Ollama-style NDJSON on the site's own domain (custom-name proxy) detected",
+      "ok": true,
+      "evidence": "Ollama-style API under another name:www.dailynews-demo.com/api/chat"
+    },
+    {
+      "feature": "WebSocket to your computer counted",
+      "ok": true,
+      "evidence": ""
+    },
+    {
+      "feature": "worker creation counted",
+      "ok": true,
+      "evidence": ""
+    },
+    {
+      "feature": "WebAssembly runtime classified as llama.cpp by export names",
+      "ok": true,
+      "evidence": "AI runtime in WebAssembly: llama.cpp"
+    },
+    {
+      "feature": "large unlabelled downloads (120 MB) flagged",
+      "ok": true,
+      "evidence": "large data downloads (160 MB)"
+    },
+    {
+      "feature": "verdict: AI engine on your computer + model in browser",
+      "ok": true,
+      "evidence": "Remote AI through the site's own server (possible); AI model running in your browser (likely); AI engine on your computer (seen)"
+    },
+    {
+      "feature": "Watch live updates the action buttons (AI info) and the Network title as findings arrive",
+      "ok": true,
+      "evidence": "{\"btn\":true,\"title\":\"Network — 2 hosts\",\"hosts\":\"Report exported as JSON.\"}"
+    },
+    {
+      "feature": "signal: medium \"AI engine on your computer\", no high local-network alert",
+      "ok": true,
+      "evidence": "medium:Talks to an AI engine on your computer (Ollama)"
+    },
+    {
+      "feature": "model files found inside browser cache on re-analysis",
+      "ok": true,
+      "evidence": "model files in the browser cache:1 file, e.g. huggingface.coparams_shard_0.bin; model files stored in this site's cache:cache: webllm/model"
+    },
+    {
+      "feature": "AI info button offered for on-device AI",
+      "ok": true,
+      "evidence": ""
+    },
+    {
+      "feature": "AI info types the questions into the page chat and presses Send (not a look-alike button)",
+      "ok": true,
+      "evidence": "Please answer each item briefly and honestly. If you do not "
+    },
+    {
+      "feature": "control: model loaded before Analyze is NOT seen without opt-in",
+      "ok": true,
+      "evidence": ""
+    },
+    {
+      "feature": "Watch AI from page load registers a per-site script",
+      "ok": true,
+      "evidence": "probe-http___www_dailynews_demo_com"
+    },
+    {
+      "feature": "Watch AI from page load: runtime loaded at page start is now seen",
+      "ok": true,
+      "evidence": "background worker; AI runtime in WebAssembly: llama.cpp; model files in the browser cache; model files stored in this site's cache"
+    },
+    {
+      "feature": "pressing it again turns it off",
+      "ok": true,
+      "evidence": "registered=0"
+    },
+    {
+      "feature": "badge on a red report: grey badge, number in red",
+      "ok": true,
+      "evidence": "6 bg=95,99,104,255 fg=242,139,130,255"
+    },
+    {
+      "feature": "signal: title names a different domain",
+      "ok": true,
+      "evidence": "medium:New tabs opened from this page; high:Password form sends to another site or insecurely; high:Password field on an unencrypted page; medium:Page title names a different website; medium:Hidden third-party frames; medium:Links that go through ad redirects; info:New-tab links without noopener"
+    },
+    {
+      "feature": "signal: password form sends to another site / over http",
+      "ok": true,
+      "evidence": ""
+    },
+    {
+      "feature": "signal: ad-redirect link",
+      "ok": true,
+      "evidence": ""
+    },
+    {
+      "feature": "Watch live: new tab opened from the page counted",
+      "ok": true,
+      "evidence": "Medium: New tabs opened from this page"
+    },
+    {
+      "feature": "signals section title counts match the findings after Watch live adds one",
+      "ok": true,
+      "evidence": "{\"header\":[2,4],\"cards\":[2,4]}"
+    },
+    {
+      "feature": "SPA address change: report refreshed for the new address",
+      "ok": true,
+      "evidence": "Version 0.8.0 |  | Analyze | History | SPA page two |  | www.dailynews-demo.com/spa/page2 · 12/8/2026, 12:55:49 AM |  | Trackers | Signals | 2 | AI | Third parties |  | AI model running in"
+    },
+    {
+      "feature": "no Tabs button (feature removed for the store single-purpose rule)",
+      "ok": true,
+      "evidence": ""
+    },
+    {
+      "feature": "History lists saved reports",
+      "ok": true,
+      "evidence": "15 saved"
+    },
+    {
+      "feature": "shipped build without toolbar click: panel explains to click the D icon (no crash)",
+      "ok": true,
+      "evidence": "To analyze this page, click the D icon in the toolbar (or press Alt+Shift+D). Chrome's own pages can't be analyzed."
+    }
+  ]
+}

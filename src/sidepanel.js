@@ -1,11 +1,13 @@
 import { AI_INTERVIEW_PROMPT } from './lib/ai-interview.js';
-import { buildPageReport, buildTabReport } from './lib/report.js';
-import { renderReport, exportHtml, networkBlock, signalsBlock, scoreBlock } from './lib/render.js';
+import { buildPageReport } from './lib/report.js';
+import { renderReport, exportHtml, networkBlock, networkTitle, pageActions, signalsBlock, signalsTitle, scoreBlock } from './lib/render.js';
 import { analyzeSignals, popupFinding } from './lib/signals.js';
 import { analyzeNetwork, mergeRequests } from './lib/network.js';
 import { analyzeTrackers } from './lib/trackers.js';
 import { toCsv, tableToMarkdown, snapshotToMarkdown, escapeHtml } from './lib/format.js';
 import { REPORT_CSS } from './lib/report-css.js';
+import { badgeFor } from './lib/badge.js';
+import { scorePage } from './lib/score.js';
 
 const $ = id => document.getElementById(id);
 const out = $('out');
@@ -55,7 +57,7 @@ async function copy(text, what) {
 }
 
 async function saveRecent(report) {
-  const { [RECENT_KEY]: list = [] } = await chrome.storage.local.get(RECENT_KEY);
+  const list = /** @type {any[]} */ ((await chrome.storage.local.get(RECENT_KEY))[RECENT_KEY] || []);
   list.unshift(report);
   let trimmed = list.slice(0, RECENT_MAX);
   // Drop oldest entries if storage is full.
@@ -75,6 +77,8 @@ async function workerExec(fn, tabId, args = []) {
   return res.result;
 }
 
+// Shown when the user switches to a tab that has no report: the previous report belongs to another tab.
+const SWITCHED = 'You switched tabs, so the previous report was cleared (it was for another tab). To analyze this tab, click the D icon in the toolbar (or press Alt+Shift+D).';
 const NEED_CLICK = 'To analyze this page, click the D icon in the toolbar (or press Alt+Shift+D). Chrome\'s own pages can\'t be analyzed.';
 
 function explain(msg) {
@@ -91,9 +95,10 @@ function updateBadge(tabId, report) {
   const n = report.data.privacy.counts.known;
   const ai = report.data.network ? report.data.network.ai.filter(a => a.kind === 'direct AI API call').length : 0;
   const high = report.data.signals ? report.data.signals.counts.high : 0;
-  const text = (n ? String(n) : '') + (high ? '!' : '');
-  chrome.action.setBadgeText({ tabId, text });
-  chrome.action.setBadgeBackgroundColor({ tabId, color: high ? '#c0392b' : n ? '#d68910' : '#5f6368' });
+  const b = badgeFor(scorePage(report.data));
+  chrome.action.setBadgeText({ tabId, text: b.text });
+  chrome.action.setBadgeBackgroundColor({ tabId, color: b.bg });
+  chrome.action.setBadgeTextColor({ tabId, color: b.fg });
   const bits = [n ? `${n} known tracker${n === 1 ? '' : 's'}` : 'no known trackers', ai ? `${ai} direct AI service call${ai === 1 ? '' : 's'}` : '',
     high ? `${high} high-risk signal${high === 1 ? '' : 's'}` : ''].filter(Boolean);
   chrome.action.setTitle({ tabId, title: `Doraemius — ${bits.join(', ')}` });
@@ -137,7 +142,13 @@ async function watchTick() {
 
 function refreshScore() {
   const el = document.getElementById('score-body');
-  if (el && current?.kind === 'page') el.innerHTML = scoreBlock(current.data, { interactive: true });
+  if (!el || current?.kind !== 'page') return;
+  el.innerHTML = scoreBlock(current.data, { interactive: true });
+  // Everything else derived from findings that Watch live can change.
+  const actions = document.getElementById('page-actions');
+  if (actions) actions.innerHTML = pageActions(current.data);
+  const net = document.querySelector('#sec-network > summary');
+  if (net) net.textContent = networkTitle(current.data.network);
 }
 
 function refreshSignals() {
@@ -147,7 +158,10 @@ function refreshSignals() {
   current.data.signals = sig;
   const body = document.getElementById('signals-body');
   if (body) body.innerHTML = signalsBlock(sig);
+  const title = document.querySelector('#sec-signals > summary');
+  if (title) title.textContent = signalsTitle(sig);
   refreshScore();
+  updateBadge(currentTabId, current);
 }
 
 // Tabs the watched page opens by itself (pop-ups / pop-unders). openerTabId needs no extra permission.
@@ -200,7 +214,7 @@ async function loadActiveSnapshot() {
   const tab = await activeTab();
   if (!tab || tab.id == null) return false;
   const key = `snap:${tab.id}`;
-  const { [key]: snap } = await chrome.storage.session.get(key);
+  const snap = /** @type {any} */ ((await chrome.storage.session.get(key))[key]);
   if (!snap || snap.url !== tab.url) return false;
   showSnapshot(tab.id, snap);
   return true;
@@ -223,7 +237,11 @@ async function runPageReport() {
   }
 }
 
-chrome.runtime.onMessage.addListener(async msg => {
+// Must NOT be an async function: Chrome treats a returned promise as "this listener answers", and an
+// async listener here would answer the background's exec messages with nothing whenever a second panel
+// (another window) is open. Handle the message, return nothing.
+chrome.runtime.onMessage.addListener(msg => { onPanelMessage(msg); });
+async function onPanelMessage(msg) {
   if (msg?.type === 'snapshot') {
     const tab = await activeTab();
     if (!tab || tab.id !== msg.tabId) return;
@@ -233,23 +251,11 @@ chrome.runtime.onMessage.addListener(async msg => {
     const tab = await activeTab();
     if (tab && tab.id === msg.tabId) setStatus(explain(msg.error), true);
   }
-});
-
-async function runTabReport() {
-  const granted = await chrome.permissions.request({ permissions: ['tabs'] });
-  if (!granted) return setStatus('Tab report needs permission to read tab titles and addresses. Nothing is sent anywhere.', true);
-  stopWatch();
-  setStatus('Grouping your tabs…');
-  const tabs = await chrome.tabs.query({});
-  const report = buildTabReport(tabs);
-  currentSnap = null;
-  show(report);
-  setStatus(`Tab report ready · ${report.data.web} web tabs in ${report.data.groups.length} groups.`);
-  saveRecent(report);
 }
 
+
 async function showRecent() {
-  const { [RECENT_KEY]: list = [] } = await chrome.storage.local.get(RECENT_KEY);
+  const list = /** @type {any[]} */ ((await chrome.storage.local.get(RECENT_KEY))[RECENT_KEY] || []);
   current = null;
   out.innerHTML = list.length
     ? `<h1>History</h1><ul class="recent">${list.map((r, i) => `<li><a href="#" data-act="open-recent" data-i="${i}">${escapeHtml(r.title)}</a><br><small class="muted">${escapeHtml(new Date(r.generatedAt).toLocaleString())} · ${escapeHtml(r.kind)}</small></li>`).join('')}</ul><button data-act="clear-recent">Delete all saved reports</button>`
@@ -258,7 +264,7 @@ async function showRecent() {
 }
 
 out.addEventListener('click', async ev => {
-  const el = ev.target.closest('[data-act]');
+  const el = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (ev.target).closest('[data-act]'));
   if (!el) return;
   ev.preventDefault();
   const act = el.dataset.act;
@@ -280,7 +286,7 @@ out.addEventListener('click', async ev => {
       download(`${slug(r.title)}.doraemius.json`, JSON.stringify(r, null, 2), 'application/json');
       setStatus('Report exported as JSON.');
     } else if (act === 'goto') {
-      const sec = document.getElementById('sec-' + el.dataset.sec);
+      const sec = /** @type {HTMLDetailsElement | null} */ (document.getElementById('sec-' + el.dataset.sec));
       if (sec) { sec.open = true; sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     } else if (act === 'ai-info') {
       const kinds = (r.data.network.aiKinds || []).map(k => k.kind);
@@ -300,25 +306,8 @@ out.addEventListener('click', async ev => {
       if (currentTabId != null) {
         await workerExec('jump', currentTabId, [+el.dataset.index, el.dataset.id]);
       }
-    } else if (act === 'focus-tab') {
-      await chrome.tabs.update(+el.dataset.tab, { active: true });
-      await chrome.windows.update(+el.dataset.win, { focused: true });
-    } else if (act === 'close-dups') {
-      const ids = r.data.duplicates.flatMap(g => g.slice(1).map(t => t.id));
-      await chrome.tabs.remove(ids);
-      setStatus(`Closed ${ids.length} duplicate tab${ids.length === 1 ? '' : 's'}.`);
-      await runTabReport();
-    } else if (act === 'tab-group') {
-      const g = r.data.groups[+el.dataset.g];
-      const byWin = new Map();
-      for (const t of g.tabs) { if (!byWin.has(t.windowId)) byWin.set(t.windowId, []); byWin.get(t.windowId).push(t.id); }
-      for (const ids of byWin.values()) {
-        const groupId = await chrome.tabs.group({ tabIds: ids });
-        if (chrome.tabGroups) await chrome.tabGroups.update(groupId, { title: g.label.slice(0, 40) }).catch(() => {});
-      }
-      setStatus(`Grouped ${g.tabs.length} tabs.`);
     } else if (act === 'open-recent') {
-      const { [RECENT_KEY]: list = [] } = await chrome.storage.local.get(RECENT_KEY);
+      const list = /** @type {any[]} */ ((await chrome.storage.local.get(RECENT_KEY))[RECENT_KEY] || []);
       currentSnap = null;
       show(list[+el.dataset.i]);
       setStatus('Saved report (copy-as-Markdown needs a fresh page report).');
@@ -334,7 +323,7 @@ out.addEventListener('click', async ev => {
 // Opt-in: register the AI probe at document_start for this site, so activity that starts with the page
 // (engines created at load, workers, WebAssembly, GPU) is counted. Needs the site's permission; undoable.
 document.addEventListener('click', ev => {
-  const btn = ev.target.closest('#btn-watch-load');
+  const btn = /** @type {HTMLElement} */ (ev.target).closest('#btn-watch-load');
   if (!btn || !currentSnap) return;
   ev.preventDefault(); ev.stopPropagation();
   let origin; try { origin = new URL(currentSnap.url).origin; } catch { return; }
@@ -355,14 +344,22 @@ document.addEventListener('click', ev => {
 }, true);
 
 $('btn-page').addEventListener('click', runPageReport);
-$('btn-tabs').addEventListener('click', runTabReport);
 $('btn-recent').addEventListener('click', showRecent);
 
 // When the user switches tabs, the old report no longer matches the page.
-chrome.tabs.onActivated.addListener(() => {
+chrome.tabs.onActivated.addListener(async ({ tabId }) => {
   refreshActiveId();
+  // A tab the watched page opened itself (pop-up / pop-under) jumped to the front: keep the report and keep
+  // watching, otherwise the "new tab opened" finding would be thrown away with it.
+  if (watchTimer && currentTabId != null) {
+    const t = await chrome.tabs.get(tabId).catch(() => null);
+    if (t && t.openerTabId === currentTabId) {
+      setStatus('The analyzed page opened a new tab and Chrome switched to it. This report is still for the analyzed page.');
+      return;
+    }
+  }
   if (watchTimer) stopWatch();
-  loadActiveSnapshot().then(ok => { if (!ok && current && current.kind === 'page') clearStale(NEED_CLICK); });
+  loadActiveSnapshot().then(ok => { if (!ok && current && current.kind === 'page') clearStale(SWITCHED); });
 });
 
 // Navigation in the analysed tab makes the shown report stale: clear it.
@@ -378,7 +375,8 @@ chrome.tabs.onUpdated.addListener(async (tabId, info) => {
   const tab = await activeTab();
   if (!tab || tab.id !== tabId) return;
   chrome.storage.session.remove(`snap:${tabId}`).catch(() => {});
-  if (!(current && current.kind === 'page')) return;
+  // Only the tab this report is about matters (a pop-up loading in front must not replace the report).
+  if (!(current && current.kind === 'page') || tabId !== currentTabId) return;
   // Single-page apps (claude.ai, Gmail…) change the address without leaving the page; Chrome's access often
   // survives that. Re-read the page; only clear the report if access is really gone.
   const wasWatching = !!watchTimer;

@@ -1,0 +1,15 @@
+name: Missed or wrong detection
+description: A tracker, AI call or warning that was missed, or flagged by mistake
+labels: [detection]
+body:
+  - type: dropdown
+    id: kind
+    attributes: { label: Kind, options: [Missed (false negative), Wrongly flagged (false positive)] }
+    validations: { required: true }
+  - type: input
+    id: site
+    attributes: { label: Public site where it happens (no private or logged-in pages) }
+  - type: textarea
+    id: evidence
+    attributes: { label: What the report said, and what you believe is true (with a source if you have one) }
+    validations: { required: true }

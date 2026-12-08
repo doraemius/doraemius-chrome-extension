@@ -1,0 +1,36 @@
+# Daily vulnerability and runtime watch. Opens (or updates) one issue labelled `cve` when something needs
+# patching; Dependabot opens the fix pull requests, and cve-label.yml marks them `cve-fix`.
+# Procedure: docs/review/CVE.md
+name: Security watch
+on:
+  schedule: [{ cron: '17 6 * * *' }]
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, check-latest: true }
+      - name: audit (lockfile only, no install)
+        id: audit
+        continue-on-error: true
+        run: npm audit --package-lock-only --audit-level=low | tee "$RUNNER_TEMP/audit.txt"
+      - name: runtime support window
+        id: runtime
+        continue-on-error: true
+        run: node scripts/check-runtime.mjs 2>&1 | tee "$RUNNER_TEMP/runtime.txt"
+      - name: open or update the cve issue
+        if: steps.audit.outcome == 'failure' || steps.runtime.outcome == 'failure'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          { echo "Daily security watch found something to patch. Follow docs/review/CVE.md."; echo; echo '```'; cat "$RUNNER_TEMP/audit.txt" "$RUNNER_TEMP/runtime.txt"; echo '```'; } > "$RUNNER_TEMP/issue.md"
+          gh label create cve --color B60205 --description "Known vulnerability or unsupported runtime" 2>/dev/null || true
+          n=$(gh issue list --label cve --state open --json number --jq '.[0].number')
+          if [ -n "$n" ]; then gh issue comment "$n" --body-file "$RUNNER_TEMP/issue.md"; else gh issue create --title "Security watch: patch needed" --label cve --body-file "$RUNNER_TEMP/issue.md"; fi
+          exit 1

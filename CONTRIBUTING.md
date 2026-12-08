@@ -1,0 +1,36 @@
+# Contributing
+
+Thanks for helping. The short version: **test first, keep the promises, keep it small.**
+
+## Workflow
+1. Open or pick an issue. For a detection change, say which site shows the problem (public pages only).
+2. Branch from `main`.
+3. **Red:** add a test that fails because of the bug or the missing feature.
+   - Pure logic (scoring, detection rules, text): `test/core.test.mjs`, run `npm test`.
+   - Anything in the browser (panel, worker, page reading, permissions): `e2e/run.mjs` plus a local
+     fixture page in `e2e/fixtures.mjs`, run `npm run e2e`.
+4. **Green:** smallest change that passes.
+5. **Refactor**, then `npm run verify` (and `npm run e2e` when relevant).
+6. Open a pull request and fill the **review footer** (docs/review/README.md). CI runs every gate; the
+   *Agentic review sign-off* check must be green. All three checks are required to merge.
+
+## Quality bar
+| Gate | Command | Fails when |
+|---|---|---|
+| Lint | `npm run lint` | ESLint (strict flat config), incl. no `async` onMessage listener |
+| Types | `npm run typecheck` | TypeScript checks the JavaScript (`checkJs`) |
+| Privacy guards | `npm run check` | network API, extra permission, runtime dependency, stale probe build |
+| Dependencies | `npm run deps`, `npm run audit` | package not on `deps-policy.json`, banned, runtime dependency, known vulnerability, bad signature |
+| Runtime | `npm run runtime` | `.nvmrc` Node line is not LTS or within 90 days of end of life |
+| Unit + coverage | `npm run coverage` | a test fails, or `src/lib` lines < 95 %, branches < 80 %, functions < 90 % |
+| End to end | `npm run e2e` | any of the feature checks in `e2e/run.mjs` fails |
+
+Coverage counts `src/lib` only. Browser-side files (`background.js`, `sidepanel.js`, `content/`) are
+covered by the end-to-end checks, listed by feature in docs/FEATURES.md.
+
+First-time contributors: GitHub asks the maintainer to approve the first workflow run of a fork's pull
+request; after that, every push runs the checks. Releases: docs/RELEASE.md.
+
+## Style
+Plain modern JavaScript (ES modules), no build step, JSDoc types where TypeScript needs help.
+Write UI text in plain words; say what the evidence shows, not more.

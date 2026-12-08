@@ -1,0 +1,34 @@
+# Agentic review sign-off: reads the review footer in the pull request description and passes only when
+# every review the changed files require is done with evidence (or omitted with a reason where allowed).
+# Re-runs when the description or labels change. Runs no code from the pull request except the checker
+# script from the base branch.
+name: Agentic review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled, ready_for_review]
+permissions:
+  contents: read
+
+jobs:
+  signoff:
+    name: Agentic review sign-off
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc }
+      - name: changed files and description
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"
+          git diff --name-only "$BASE"...HEAD > "$RUNNER_TEMP/files.txt"
+          cat "$RUNNER_TEMP/files.txt"
+      - name: sign-off
+        run: |
+          git show "${{ github.event.pull_request.base.sha }}:scripts/check-review.mjs" > "$RUNNER_TEMP/check-review.mjs" 2>/dev/null || cp scripts/check-review.mjs "$RUNNER_TEMP/check-review.mjs"
+          node "$RUNNER_TEMP/check-review.mjs" --body-file "$RUNNER_TEMP/body.md" --files-file "$RUNNER_TEMP/files.txt" \
+            ${{ contains(github.event.pull_request.labels.*.name, 'cve-fix') && '--cve-fix' || '' }}

@@ -32,12 +32,12 @@ export function aiProbe() {
       } catch { /* frozen */ }
     };
     const wrapCtor = (name, after) => {
-      const Orig = window[name];
+      const Orig = /** @type {any} */ (window)[name];
       if (typeof Orig !== 'function' || Orig.__doraemius) return;
       try {
         const W = new Proxy(Orig, { construct(t, args, nt) { const o = Reflect.construct(t, args, nt); try { after(args, o); } catch {} return o; } });
         W.__doraemius = true;
-        window[name] = W;
+        /** @type {any} */ (window)[name] = W;
       } catch {}
     };
 

@@ -1,0 +1,15 @@
+name: Bug
+description: Something the extension did wrong
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes: { label: Extension version (shown under the title in the panel), placeholder: 0.6.2 }
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: What happened, and what you expected }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: Steps to reproduce, description: "Please do not paste private page content, cookies or account data." }

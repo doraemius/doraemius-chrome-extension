@@ -1,0 +1,14 @@
+name: Feature idea
+description: Something the extension should show or do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes: { label: What should a user be able to see or do, and why }
+    validations: { required: true }
+  - type: checkboxes
+    id: promises
+    attributes:
+      label: Promises (docs/PROMISES.md)
+      options:
+        - label: It works without sending anything off the device and without a new permission

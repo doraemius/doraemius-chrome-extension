@@ -1,6 +1,11 @@
 # Doraemius Chrome Extension — Plan (2026-12-07)
 
-**Status:** plan only · nothing built · Tier 0 (no validated demand indicator yet).
+**Status (2026-12-08): historical.** This is the original plan; v0.7.0 is built. Current state:
+README, docs/FEATURES.md, docs/ARCHITECTURE.md, docs/DESIGN.md. Decisions below that changed since:
+BYO-LLM endpoint and Chrome sync were dropped; AI info may call Chrome's built-in AI when the page itself
+uses it (operator request, 2026-12-07), which departs from decision 2.
+
+~~**Status:** plan only · nothing built · Tier 0 (no validated demand indicator yet).~~
 
 ## T0 — Aim
 Publish a free, privacy-absolute Chrome extension under the **Doraemius** brand (operator decision 2026-12-07) that gives **structural "AI-like" features without any LLM call**:

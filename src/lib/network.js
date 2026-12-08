@@ -68,6 +68,7 @@ export const AI_SITES = [
 ];
 
 // URL paths that look like a model endpoint on any host (incl. the site's own server). Heuristic.
+/** @type {[RegExp, string][]} */
 const AI_PATHS = [
   // First-party chat endpoints of AI sites (path shapes; heuristic, not an exhaustive list).
   [/\/chat_conversations\/[^/]+\/(retry_)?completion\b/, 'Claude chat message sent'],
@@ -143,6 +144,7 @@ const MODEL_STORAGE_MB = 200;
 
 // Downloads of model weights / runtimes for AI that runs inside the browser (WebLLM, Transformers.js, ONNX, MediaPipe).
 // Nothing is sent to an AI service, but the page pulls large files and uses your GPU. Heuristic.
+/** @type {[RegExp, string][]} */
 const MODEL_FILES = [
   [/\.(onnx|gguf|safetensors|tflite|task)(\?|$)/i, 'model file'],
   [/params_shard_\d+\.bin|ndarray-cache\.json|mlc-chat-config\.json|tokenizer\.json/i, 'model weights (WebLLM / MLC)'],
@@ -269,7 +271,10 @@ export function analyzeNetwork(snap) {
     if (/event-stream|x-ndjson|jsonl/.test(ct)) addAi(/x-ndjson/.test(ct) ? 'streamed NDJSON reply (Ollama-style)' : 'streamed text reply', 'streamed reply', ev);
     else if (q.recv >= 2500 && q.size > 0 && q.size < 2e6 && /text\/plain|json|^$/.test(ct)) addAi('slow-streaming small reply', 'streamed reply', ev);
     // Ollama / OpenAI-compatible path shapes on ANY host (a local engine behind a custom name).
-    const sig = /^\/api\/(generate|tags|pull|ps|show|embed|embeddings)\b/.test(u.pathname) || (/^\/api\/chat\b/.test(u.pathname) && /x-ndjson/.test(ct));
+    // Chrome reports content type only for some types (event-stream yes, NDJSON no), so a slow trickle of
+    // small data also counts as streaming.
+    const slowSmall = q.recv >= 2500 && q.size > 0 && q.size < 2e6;
+    const sig = /^\/api\/(generate|tags|pull|ps|show|embed|embeddings)\b/.test(u.pathname) || (/^\/api\/chat\b/.test(u.pathname) && (/x-ndjson/.test(ct) || slowSmall));
     if (sig && !localAiEngine(q.url)) addAi('Ollama-style API under another name', 'local AI engine', `${u.host}${u.pathname.slice(0, 30)}`);
   }
   // Big binary downloads, whatever they are called (renamed / chunked model shards).

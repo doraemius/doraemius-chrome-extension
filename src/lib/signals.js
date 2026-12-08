@@ -32,6 +32,7 @@ export function titleDomainMismatch(title, pageUrl) {
   return named.filter(d => d !== pageSite);
 }
 
+/** @type {[RegExp, string][]} */
 const AD_REDIRECT = [
   [/\/d\.php\?(?:.*&)?z=\d+/i, 'ad-zone redirect (d.php?z=)'],
   [/[?&](?:targetUrl|target_url|dest|destination|redirect_?url)=https?%3A/i, 'redirect parameter carrying another URL'],
@@ -49,7 +50,6 @@ export function analyzeSignals(snap) {
 
   // 1. Public page contacting your own computer or local network.
   if (pageIsPublic) {
-    const local = [...new Set((snap.requests || []).map(r => parse(r.url)?.hostname).filter(h => h && isLocalHost(h)))];
     const engines = [...new Set((snap.requests || []).map(r => localAiEngine(r.url)).filter(Boolean))];
     const nonAi = [...new Set((snap.requests || []).filter(r => !localAiEngine(r.url)).map(r => parse(r.url)?.hostname).filter(h => h && isLocalHost(h)))];
     if (engines.length) add('medium', `Talks to an AI engine on your computer (${engines.join(', ')})`,

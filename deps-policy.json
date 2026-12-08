@@ -1,0 +1,32 @@
+{
+  "$comment": "Dependency allowlist. See docs/review/DEPENDENCY.md. Runtime dependencies: none, ever. Each dev dependency needs a reason no built-in can serve.",
+  "runtime": [],
+  "dev": {
+    "eslint": "linter; no built-in equivalent",
+    "@eslint/js": "ESLint's own recommended rules (same project)",
+    "globals": "browser/node global name lists for ESLint (ESLint project)",
+    "typescript": "type-checks the JavaScript (checkJs); nothing is compiled or shipped",
+    "@types/chrome": "types for chrome.* APIs, type-check only",
+    "@types/node": "types for node:* modules, type-check only"
+  },
+  "banned": {
+    "puppeteer": "Node's built-in WebSocket speaks the DevTools protocol (e2e/cdp.mjs)",
+    "playwright": "same as puppeteer",
+    "@puppeteer/browsers": "scripts/install-cft.mjs downloads Chrome for Testing with built-in fetch",
+    "jest": "node:test is built in",
+    "mocha": "node:test is built in",
+    "vitest": "node:test is built in",
+    "c8": "node --experimental-test-coverage is built in",
+    "nyc": "node --experimental-test-coverage is built in",
+    "axios": "fetch is built in",
+    "node-fetch": "fetch is built in",
+    "lodash": "modern JavaScript covers it",
+    "moment": "Intl and Date cover it",
+    "request": "deprecated; fetch is built in",
+    "event-stream": "compromised in 2018 (flatmap-stream)",
+    "ua-parser-js": "hijacked releases in 2021",
+    "colors": "sabotaged by its maintainer in 2022",
+    "faker": "sabotaged by its maintainer in 2022",
+    "node-ipc": "shipped destructive code in 2022"
+  }
+}

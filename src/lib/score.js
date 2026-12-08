@@ -10,7 +10,7 @@ export function scorePage(d) {
 
   const sg = d.signals;
   if (sg) cats.push({ id: 'signals', label: 'Signals', level: sg.counts.high ? 'red' : sg.counts.medium ? 'yellow' : 'green',
-    text: sg.counts.high || sg.counts.medium ? [sg.counts.high && `${sg.counts.high} high`, sg.counts.medium && `${sg.counts.medium} medium`].filter(Boolean).join(' · ') + ' signals' : 'no suspicious signals', count: sg.counts.high + sg.counts.medium });
+    text: sg.counts.high || sg.counts.medium ? [sg.counts.high && `${sg.counts.high} high`, sg.counts.medium && `${sg.counts.medium} medium`].filter(Boolean).join(' · ') + (sg.counts.high + sg.counts.medium === 1 ? ' signal' : ' signals') : 'no suspicious signals', count: sg.counts.high + sg.counts.medium });
 
   const n = d.network;
   if (n) {
@@ -24,7 +24,7 @@ export function scorePage(d) {
     const secret = n.exposedKeys.some(x => !/^Google/.test(x.kind));
     let level = 'green', text = 'no AI calls seen from the browser';
     if (n.aiSite) {
-      const sent = looking.filter(a => / sent$/.test(a.name)).reduce((k, a) => k + a.evidence.length, 0);
+      const sent = looking.filter(a => / sent$/.test(a.name)).reduce((total, a) => total + a.evidence.length, 0);
       level = 'yellow'; text = `this site is an AI service (${n.aiSite})${sent ? ' · your messages go to it' : ''}`;
     }
     if (frames.length) { level = 'yellow'; text = 'embedded app from an AI demo host; open it directly to analyze it'; }
@@ -34,8 +34,8 @@ export function scorePage(d) {
     if (widgets.length) { level = 'yellow'; text = `AI chat widget: ${widgets.map(w => w.name).join(', ')}`; }
     if (looking.length) { level = 'yellow'; text = `${plural(looking.length, 'AI-looking endpoint')}`; }
     if (direct.length) { level = 'yellow'; text = `calls ${direct.map(a => a.name).join(', ')} directly`; }
-    const kinds = (n.aiKinds || []).filter(k => k.confidence !== 'possible');
-    if (kinds.length && !direct.length) { level = 'yellow'; text = kinds.map(k => `${k.kind} (${k.confidence})`).join(' · '); }
+    const kinds = (n.aiKinds || []).filter(x => x.confidence !== 'possible');
+    if (kinds.length && !direct.length) { level = 'yellow'; text = kinds.map(x => `${x.kind} (${x.confidence})`).join(' · '); }
     if (secret) { level = 'red'; text = 'possible secret API key in page script'; }
     cats.push({ id: 'network', label: 'AI', level, text, count: direct.length + looking.length + widgets.length + local.length + builtIn.length + engines.length + frames.length });
 

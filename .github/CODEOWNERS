@@ -1,0 +1,6 @@
+# Every change is reviewed by the maintainer.
+*                      @doraemius
+# Privacy promise lives here: changes need extra care (see docs/PROMISES.md).
+/manifest.json         @doraemius
+/scripts/check-*.mjs   @doraemius
+/docs/privacy.md       @doraemius

@@ -6,9 +6,8 @@ import { join } from 'node:path';
 
 import { tokenize, keywords, summarize, readability, entities, cjkRatio } from '../src/lib/text.js';
 import { analyzeTrackers, siteOf } from '../src/lib/trackers.js';
-import { tabReport, normalizeUrl } from '../src/lib/tabs.js';
 import { toCsv, tableToMarkdown, snapshotToMarkdown, escapeHtml } from '../src/lib/format.js';
-import { buildPageReport, buildTabReport } from '../src/lib/report.js';
+import { buildPageReport } from '../src/lib/report.js';
 import { renderReport, exportHtml } from '../src/lib/render.js';
 import { REPORT_CSS } from '../src/lib/report-css.js';
 import { scan } from '../scripts/check-no-network.mjs';
@@ -99,41 +98,9 @@ test('siteOf handles multi-part suffixes', () => {
   assert.equal(siteOf('a.b.example.com'), 'example.com');
 });
 
-// --- tabs -------------------------------------------------------------------
-const T = (id, title, url, daysAgo = 0) => ({ id, windowId: 1, title, url, lastAccessed: Date.UTC(2026, 11, 7) - daysAgo * 86400000 });
 
-test('tabs: duplicates ignore hash and utm params; stale detected; chrome:// ignored', () => {
-  const tabs = [
-    T(1, 'Solar guide', 'https://ex.com/solar?utm_source=x#top'),
-    T(2, 'Solar guide', 'https://ex.com/solar'),
-    T(3, 'Old thing', 'https://old.com/', 30),
-    T(4, 'Settings', 'chrome://settings'),
-  ];
-  const r = tabReport(tabs, Date.UTC(2026, 11, 7));
-  assert.equal(r.duplicateExtra, 1);
-  assert.equal(r.stale.length, 1);
-  assert.equal(r.web, 3);
-  assert.equal(normalizeUrl('https://a.com/x/?b=2&a=1#h'), 'https://a.com/x?a=1&b=2');
-});
 
-test('tabs: topic groups put related tabs together, unrelated apart', () => {
-  const tabs = [
-    T(1, 'Rust borrow checker explained', 'https://blog.a.com/rust-borrow'),
-    T(2, 'Rust borrow checker errors', 'https://forum.b.com/t/1'),
-    T(3, 'Banana bread recipe', 'https://food.c.com/banana'),
-  ];
-  const g = tabReport(tabs).groups;
-  const rust = g.find(x => x.tabs.some(t => t.id === 1));
-  assert.ok(rust.tabs.some(t => t.id === 2));
-  assert.ok(!rust.tabs.some(t => t.id === 3));
-});
 
-test('tabs: 500 tabs cluster under 500 ms', () => {
-  const tabs = Array.from({ length: 500 }, (_, i) => T(i, `Topic ${i % 40} article number ${i} about subject${i % 40}`, `https://site${i % 60}.com/p/${i}`));
-  const t0 = performance.now();
-  tabReport(tabs);
-  assert.ok(performance.now() - t0 < 500);
-});
 
 // --- format / render ------------------------------------------------------
 test('CSV quotes and neutralizes formula injection', () => {
@@ -179,10 +146,6 @@ test('snapshotToMarkdown keeps structure', () => {
   assert.ok(md.includes('### Sec') && md.includes('Para') && md.includes('- item'));
 });
 
-test('tab report renders', () => {
-  const r = buildTabReport([T(1, 'A', 'https://a.com'), T(2, 'A', 'https://a.com')]);
-  assert.ok(renderReport(r, { interactive: true }).includes('Close 1 duplicate tab'));
-});
 
 test('escapeHtml covers quotes', () => {
   assert.equal(escapeHtml(`<a href="x" title='y'>&`), '&lt;a href=&quot;x&quot; title=&#39;y&#39;&gt;&amp;');
@@ -570,9 +533,8 @@ test('wllama-style OPFS model storage detected by folder name', () => {
 
 // --- obfuscated AI: one planted case per hiding technique ---
 test('guard: opening a socket is caught even on an allow-marked line', async () => {
-  const { scan } = await import('../scripts/check-no-network.mjs');
-  const { mkdtempSync, writeFileSync } = await import('node:fs');
-  const d = mkdtempSync('/tmp/dnw-'); writeFileSync(`${d}/x.js`, "const s = new WebSocket('wss://x'); // no-network-check: allow\n");
+  const fs = await import('node:fs');
+  const d = fs.mkdtempSync('/tmp/dnw-'); fs.writeFileSync(`${d}/x.js`, "const s = new WebSocket('wss://x'); // no-network-check: allow\n");
   assert.ok(scan(d).some(h => /opens a network connection/.test(h)));
 });
 
@@ -609,15 +571,147 @@ test('obfuscation: worker + wasm + shaders + cache pre-seeding read from probe/s
 });
 
 test('AI info button only for on-device AI (never for remote AI, where the question would leave the device)', () => {
-  const mk = network => renderReport({ ...buildPageReport({ url: 'https://x.example/', title: 'X', text: EN, blocks: [], headings: [], tables: [], links: [], scripts: [], resources: [], requests: [] }), }, { interactive: true });
   const local = buildPageReport({ url: 'https://chat.webllm.ai/', title: 'W', text: EN, blocks: [], headings: [], tables: [], links: [], scripts: [], resources: [], requests: [], cacheNames: ['webllm/model'] });
   assert.ok(renderReport(local, { interactive: true }).includes('data-act="ai-info"'));
   const remote = buildPageReport({ url: 'https://shop.example/', title: 'S', text: EN, blocks: [], headings: [], tables: [], links: [], scripts: [], resources: [], requests: [R('https://api.openai.com/v1/chat/completions', 'fetch')] });
   assert.ok(!renderReport(remote, { interactive: true }).includes('data-act="ai-info"'));
-  assert.ok(mk);
 });
 
 test('AI interview prompt covers the requested topics', async () => {
   const { AI_INTERVIEW_PROMPT: p } = await import('../src/lib/ai-interview.js');
   for (const w of ['Trainer', 'country', 'System prompt', 'RAG', 'fine-tuning', 'Censorship']) assert.ok(p.includes(w), w);
+});
+
+test('panel message listener is not async (a returned promise would answer background exec messages with nothing)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/sidepanel.js', import.meta.url), 'utf8');
+  assert.ok(!/onMessage\.addListener\(\s*async/.test(src));
+});
+
+// --- toolbar badge: green when clean, grey with a coloured number otherwise ---
+test('badge: all-green report shows a green check', async () => {
+  const { badgeFor } = await import('../src/lib/badge.js');
+  const b = badgeFor({ overall: 'green', cats: [{ level: 'green', count: 0 }] });
+  assert.equal(b.text, '✓'); assert.equal(b.bg, '#1e8e3e'); assert.equal(b.fg, '#ffffff');
+});
+test('badge: yellow report is grey with a yellow count of the yellow findings', async () => {
+  const { badgeFor } = await import('../src/lib/badge.js');
+  const b = badgeFor({ overall: 'yellow', cats: [{ level: 'yellow', count: 3 }, { level: 'yellow', count: 2 }, { level: 'green', count: 9 }] });
+  assert.equal(b.text, '5'); assert.equal(b.bg, '#5f6368'); assert.equal(b.fg, '#fdd663');
+});
+test('badge: red report counts only red findings, red text on grey; caps at 99+', async () => {
+  const { badgeFor } = await import('../src/lib/badge.js');
+  const b = badgeFor({ overall: 'red', cats: [{ level: 'red', count: 120 }, { level: 'yellow', count: 4 }] });
+  assert.equal(b.text, '99+'); assert.equal(b.bg, '#5f6368'); assert.equal(b.fg, '#f28b82');
+  assert.equal(badgeFor({ overall: 'red', cats: [{ level: 'red', count: 0 }] }).text, '!');
+});
+
+// --- agentic review footer (scripts/check-review.mjs) ---
+const FOOT = rows => `Body\n\n<!-- agentic-review -->\n| Review | Status | Evidence |\n|---|---|---|\n${rows.map(r => `| ${r.join(' | ')} |`).join('\n')}\n`;
+test('review: required reviews come from the changed paths', async () => {
+  const { requiredReviews } = await import('../scripts/check-review.mjs');
+  assert.deepEqual(requiredReviews(['docs/TESTING.md']), ['docs']);
+  assert.deepEqual(requiredReviews(['src/lib/network.js']), ['docs', 'feature', 'test']);
+  assert.deepEqual(requiredReviews(['src/sidepanel.css']), ['design', 'docs', 'feature', 'test']);
+  assert.deepEqual(requiredReviews(['manifest.json']), ['arch', 'docs', 'feature', 'privacy', 'test']);
+  assert.deepEqual(requiredReviews(['package-lock.json']), ['dependency', 'docs', 'test']);
+  assert.deepEqual(requiredReviews(['package-lock.json'], { cveFix: true }), ['cve', 'dependency', 'test']);
+});
+test('review: complete footer signs off; missing, incomplete, failing and unexplained omissions do not', async () => {
+  const { checkReview } = await import('../scripts/check-review.mjs');
+  const files = ['src/lib/network.js'];
+  const ok = checkReview(FOOT([['feature', 'done', 'docs/review/FEATURE.md all items'], ['test', 'done', 'unit 77, e2e 43/43'], ['docs', 'omitted', 'no behaviour change visible to users']]), files);
+  assert.equal(ok.signedOff, true, ok.problems.join('; '));
+  assert.equal(checkReview('no footer', files).signedOff, false);
+  const miss = checkReview(FOOT([['feature', 'done', 'x'], ['docs', 'done', 'x']]), files);
+  assert.match(miss.problems.join(), /test: missing/);
+  assert.match(checkReview(FOOT([['feature', 'incomplete', 'x'], ['test', 'done', 'x'], ['docs', 'done', 'x']]), files).problems.join(), /feature: incomplete/);
+  assert.match(checkReview(FOOT([['feature', 'done', 'x'], ['test', 'failing', 'e2e 41/43'], ['docs', 'done', 'x']]), files).problems.join(), /test: failing/);
+  assert.match(checkReview(FOOT([['feature', 'done', 'x'], ['test', 'done', 'x'], ['docs', 'omitted', '']]), files).problems.join(), /docs: omitted without a reason/);
+  assert.match(checkReview(FOOT([['feature', 'done', ''], ['test', 'done', 'x'], ['docs', 'done', 'x']]), files).problems.join(), /feature: done without evidence/);
+});
+test('review: test and privacy reviews can never be omitted', async () => {
+  const { checkReview } = await import('../scripts/check-review.mjs');
+  const r = checkReview(FOOT([['feature', 'done', 'x'], ['test', 'omitted', 'trivial'], ['docs', 'done', 'x']]), ['src/lib/network.js']);
+  assert.match(r.problems.join(), /test: cannot be omitted/);
+});
+
+// --- dependency policy (scripts/check-deps.mjs) ---
+test('deps: real package.json passes; unlisted, banned and runtime dependencies fail', async () => {
+  const { checkDeps } = await import('../scripts/check-deps.mjs');
+  const fs = await import('node:fs');
+  const policy = JSON.parse(fs.readFileSync(new URL('../deps-policy.json', import.meta.url), 'utf8'));
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.deepEqual(checkDeps(pkg, policy), []);
+  assert.match(checkDeps({ ...pkg, devDependencies: { ...pkg.devDependencies, 'left-pad': '1' } }, policy).join(), /left-pad: not in deps-policy/);
+  assert.match(checkDeps({ ...pkg, devDependencies: { ...pkg.devDependencies, jest: '1' } }, policy).join(), /jest: banned/);
+  assert.match(checkDeps({ ...pkg, dependencies: { tiny: '1' } }, policy).join(), /tiny: runtime dependency/);
+});
+
+// --- runtime and CVE automation ---
+test('runtime: supported LTS passes; EOL, near-EOL, non-LTS and unknown fail', async () => {
+  const { checkRuntime } = await import('../scripts/check-runtime.mjs');
+  const s = { v26: { lts: '2026-10-28', end: '2029-04-30' }, v22: { lts: '2024-10-29', end: '2027-04-30' }, v20: { lts: '2023-10-24', end: '2026-04-30' }, v27: { start: '2027-04-22', end: '2030-04-30' } };
+  const today = new Date('2026-12-08');
+  assert.deepEqual(checkRuntime('26', s, today), []);
+  assert.match(checkRuntime('20', s, today).join(), /end of life since/);
+  assert.match(checkRuntime('22', s, new Date('2027-03-01')).join(), /days/);
+  assert.match(checkRuntime('27', s, today).join(), /not an LTS/);
+  assert.match(checkRuntime('99', s, today).join(), /not in the release schedule/);
+});
+test('cve-diff: advisories gone in head are fixes; new or unchanged ones are not', async () => {
+  const { fixedAdvisories } = await import('../scripts/cve-diff.mjs');
+  const adv = (...urls) => ({ vulnerabilities: { pkg: { via: urls.map(url => ({ url, title: 't' })) }, other: { via: ['pkg'] } } });
+  assert.deepEqual(fixedAdvisories(adv('GHSA-a', 'GHSA-b'), adv('GHSA-b')), ['GHSA-a']);
+  assert.deepEqual(fixedAdvisories(adv('GHSA-b'), adv('GHSA-b', 'GHSA-c')), []);
+  assert.deepEqual(fixedAdvisories({}, {}), []);
+});
+
+test('scorecard: one signal is singular', () => {
+  const d = { privacy: { counts: { known: 0 } }, signals: { counts: { high: 0, medium: 1 }, findings: [] } };
+  assert.match(scorePage(d).cats.find(c => c.id === 'signals').text, /^1 medium signal$/);
+});
+
+// --- store packaging rules (docs/STORE.md) ---
+test('store: every file the manifest references exists with exact case; 128 px icon and short description required', async () => {
+  const { checkStore } = await import('../scripts/check-manifest.mjs');
+  const fs = await import('node:fs');
+  const m = JSON.parse(fs.readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
+  const root = new URL('..', import.meta.url).pathname;
+  assert.deepEqual(checkStore(m, root), []);
+  assert.match(checkStore({ ...m, icons: { ...m.icons, 128: 'icons/Icon-128.png' } }, root).join(), /icons\/Icon-128.png: missing/);
+  assert.match(checkStore({ ...m, icons: { 16: m.icons[16] } }, root).join(), /128 px icon/);
+  assert.match(checkStore({ ...m, description: 'x'.repeat(133) }, root).join(), /description.*132/);
+  assert.match(checkStore({ ...m, name: 'x'.repeat(76) }, root).join(), /name.*75/);
+});
+
+test('release: versions match and the version has release notes linked from the README', async () => {
+  const { checkRelease } = await import('../scripts/check-release.mjs');
+  const root = new URL('..', import.meta.url).pathname;
+  assert.deepEqual(checkRelease(root), []);
+  assert.match(checkRelease(root, { manifest: { version: '9.9.9' } }).join(), /package.json.*9.9.9|9.9.9.*package.json/);
+  assert.match(checkRelease(root, { manifest: { version: '9.9.9' }, pkg: { version: '9.9.9' } }).join(), /docs\/releases\/v9.9.9.md: missing/);
+});
+
+test('review: template placeholders never count as evidence', async () => {
+  const { checkReview } = await import('../scripts/check-review.mjs');
+  const fs = await import('node:fs');
+  const tpl = fs.readFileSync(new URL('../.github/pull_request_template.md', import.meta.url), 'utf8');
+  const r = checkReview(tpl, ['docs/TESTING.md']);
+  assert.equal(r.signedOff, false);
+  assert.match(checkReview(FOOT([['docs', 'omitted', '<why not needed>']]), ['README.md']).problems.join(), /docs: placeholder/);
+});
+
+// --- Tabs feature removed in 0.8.0 (Chrome Web Store single-purpose rule, docs/STORE.md) ---
+test('no Tabs feature: no tabs permission, no Tabs button; manifest check rejects asking for tabs', async () => {
+  const fs = await import('node:fs');
+  const m = JSON.parse(fs.readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
+  assert.ok(!(m.optional_permissions || []).includes('tabs') && !(m.permissions || []).includes('tabs'));
+  assert.ok(!fs.readFileSync(new URL('../src/sidepanel.html', import.meta.url), 'utf8').includes('btn-tabs'));
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.match(checkManifest({ ...m, optional_permissions: ['tabs'] }, pkg).join(), /optional permission not in budget: tabs/);
+});
+test('old saved tab reports in History render a short note instead of failing', () => {
+  const html = renderReport({ kind: 'tabs', title: 'Tab report', generatedAt: '2026-12-07T00:00:00Z', data: {} }, { interactive: true });
+  assert.match(html, /no longer/);
 });

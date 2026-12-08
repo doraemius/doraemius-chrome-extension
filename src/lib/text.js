@@ -104,7 +104,7 @@ export function summarize(text, k = 6) {
   const all = sentences(text);
   const cjk = cjkRatio(text) > 0.3;
   const cand = all
-    .map((s, i) => ({ s, i, toks: tokenize(s) }))
+    .map((s, i) => ({ s, i, toks: tokenize(s), score: 0 }))
     .filter(c => {
       const len = cjk ? c.s.length : c.s.split(/\s+/).length;
       return cjk ? len >= 12 && len <= 200 : len >= 6 && len <= 60;
