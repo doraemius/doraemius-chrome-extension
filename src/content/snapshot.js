@@ -59,8 +59,23 @@ export function takeSnapshot() {
 
   const images = [...document.images].slice(0, 2000);
   const scripts = [...document.scripts].slice(0, 500).map(s => s.src
-    ? { src: s.src }
+    ? { src: s.src, integrity: !!s.integrity }
     : { inline: (s.textContent || '').slice(0, 4000) });
+  const iframes = [...document.querySelectorAll('iframe')].slice(0, 200).map(f => {
+    const r = f.getBoundingClientRect();
+    return { src: f.src || '', sandbox: f.hasAttribute('sandbox'), w: Math.round(r.width), h: Math.round(r.height) };
+  });
+  const forms = [...document.forms].slice(0, 100).map(f => ({
+    action: f.action || location.href,
+    method: (f.method || 'get').toLowerCase(),
+    hasPassword: !!f.querySelector('input[type="password"]'),
+  }));
+  const markers = [...document.querySelectorAll('[class*="popunder" i], [id*="popunder" i], [class*="pop-under" i], [id*="pop-under" i]')]
+    .slice(0, 20).map(el => (el.id ? '#' + el.id : '') + (typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 3).join('.') : ''));
+  const blankLinks = [...document.querySelectorAll('a[target="_blank"]')];
+  const blank = { total: blankLinks.length, noOpener: blankLinks.filter(a => !/noopener|noreferrer/i.test(a.rel)).length };
+  const metaRefresh = [...document.querySelectorAll('meta[http-equiv]')]
+    .filter(m => /refresh/i.test(m.httpEquiv)).map(m => (m.content || '').slice(0, 200));
   const entries = performance.getEntriesByType('resource');
   const resources = entries.slice(0, 3000).map(r => r.name);
   const requests = entries.slice(0, 3000).map(r => ({
@@ -92,6 +107,11 @@ export function takeSnapshot() {
     requests,
     metaCsp,
     hints,
+    iframes,
+    forms,
+    markers,
+    blank,
+    metaRefresh,
   };
 }
 

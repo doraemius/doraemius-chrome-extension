@@ -58,6 +58,11 @@ export const TRACKERS = [
   ['Intercom', 'marketing', ['intercom.io', 'intercomcdn.com'], []],
   ['Yahoo Analytics / Ads', 'advertising', ['analytics.yahoo.com', 'ads.yahoo.com'], []],
   ['Concert (Vox Media ads)', 'advertising', ['concert.io'], []],
+  ['Histats', 'analytics', ['histats.com'], ['_Hasync']],
+  ['Cloudflare Web Analytics', 'analytics (cookieless)', ['cloudflareinsights.com'], []],
+  ['AdxAdServ', 'advertising (pop-under seen)', ['adxadserv.com'], []],
+  ['pemsrv ad network', 'advertising', ['pemsrv.com'], []],
+  ['PubAdx', 'advertising', ['pubadx.one'], []],
   ['Yandex Metrica', 'analytics', ['mc.yandex.ru', 'mc.yandex.com'], ['ym(']],
   ['Baidu Tongji', 'analytics', ['hm.baidu.com'], ['_hmt']],
 ];

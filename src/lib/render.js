@@ -73,6 +73,14 @@ export function networkBlock(n, { interactive = false, watching = false } = {}) 
   return parts.join('');
 }
 
+export function signalsBlock(sig) {
+  if (!sig) return '<p class="muted">Re-run the report to check for suspicious signals.</p>';
+  if (!sig.findings.length) return '<p class="ok">No suspicious signals found.</p>';
+  const label = { high: 'High', medium: 'Medium', info: 'Note' };
+  return `<ul class="signals">${sig.findings.map(f => `<li class="sig-${f.severity}"><strong>${label[f.severity]}: ${e(f.title)}</strong><br>${e(f.detail)}${f.evidence.length ? `<br><span class="mono muted">${f.evidence.map(e).join(' · ')}</span>` : ''}</li>`).join('')}</ul>
+<p class="muted">Signals are facts seen on this page that often go with scams, aggressive ads or clone sites. None of them proves a site is malicious.</p>`;
+}
+
 export function renderPageReport(r, { interactive = false, watching = false } = {}) {
   const d = r.data;
   const parts = [];
@@ -80,6 +88,9 @@ export function renderPageReport(r, { interactive = false, watching = false } = 
   if (r.warnings.length) parts.push(`<div class="warn">${r.warnings.map(w => `<p>${e(w)}</p>`).join('')}</div>`);
   if (interactive) parts.push(`<div class="actions top"><button data-act="copy-md">Copy page as Markdown</button><button data-act="export-html">Export report (HTML)</button><button data-act="export-json">Export JSON</button></div>`);
 
+  const sg = d.signals;
+  const sgTitle = sg ? `Suspicious signals — ${sg.counts.high} high · ${sg.counts.medium} medium` : 'Suspicious signals';
+  parts.push(section('signals', sgTitle, `<div id="signals-body">${signalsBlock(sg)}</div>`, !!sg && (sg.counts.high + sg.counts.medium) > 0));
   parts.push(section('tables', `Tables (${d.tables.length})`, d.tables.length ? d.tables.map((t, i) => tableBlock(t, i, interactive)).join('') : '<p class="muted">No data tables on this page.</p>', d.tables.length > 0));
   parts.push(section('summary', 'Key sentences', d.summary.length
     ? `<ol class="summary">${d.summary.map(s => `<li>${e(s)}</li>`).join('')}</ol><p class="muted">Sentences taken word-for-word from the page, ranked by word importance. Nothing is generated.</p>`

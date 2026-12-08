@@ -299,3 +299,108 @@ test('page report includes network section and renders it (interactive + export)
   assert.ok(html.includes('Direct AI calls') && html.includes('data-act="watch"'));
   assert.ok(!exportHtml(r, REPORT_CSS).includes('data-act="watch"'));
 });
+
+// --- suspicious signals (v0.3); fixtures are synthetic reproductions of patterns seen in operator samples ---
+import { analyzeSignals, isLocalHost, titleDomainMismatch, popupFinding } from '../src/lib/signals.js';
+const base = (over = {}) => ({ url: 'https://site.example.com/', title: 'Site', requests: [], links: [], forms: [], iframes: [], scripts: [], markers: [], blank: { total: 0, noOpener: 0 }, metaRefresh: [], ...over });
+const titles = s => s.findings.map(f => f.title);
+
+test('signals: clean page has no medium/high findings (negative control)', () => {
+  const s = analyzeSignals(base({ forms: [{ action: 'https://site.example.com/login', method: 'post', hasPassword: true }],
+    links: [{ href: 'https://site.example.com/a' }, { href: 'https://other.org/?q=1' }], scripts: [{ src: 'https://site.example.com/app.js', integrity: false }] }));
+  assert.equal(s.counts.high + s.counts.medium, 0, titles(s).join('; '));
+});
+
+test('signals: public page probing 127.0.0.1 / LAN is high (seen: dmhy → 127.0.0.1)', () => {
+  const s = analyzeSignals(base({ requests: [{ url: 'http://127.0.0.1:28317/ping' }, { url: 'http://192.168.1.1/' }] }));
+  assert.equal(s.findings[0].severity, 'high');
+  assert.deepEqual(s.findings[0].evidence, ['127.0.0.1', '192.168.1.1']);
+  assert.ok(isLocalHost('[::1]') && isLocalHost('printer.local') && !isLocalHost('172.32.0.1') && !isLocalHost('8.8.8.8'));
+  // a localhost page talking to localhost is a developer, not a probe
+  assert.equal(analyzeSignals(base({ url: 'http://localhost:3000/', requests: [{ url: 'http://127.0.0.1:3000/api' }] })).counts.high, 0);
+});
+
+test('signals: title naming another domain (seen: XVIDEOS.COM title on xvideos3.com); same-domain title is fine', () => {
+  assert.deepEqual(titleDomainMismatch('Free Videos - XVIDEOS.COM', 'https://www.xvideos3.com/'), ['xvideos.com']);
+  assert.deepEqual(titleDomainMismatch('Example.com — Home', 'https://www.example.com/'), []);
+  assert.deepEqual(titleDomainMismatch('GitHub - user/repo', 'https://github.com/user/repo'), []);
+});
+
+test('signals: cross-site password form is high; insecure page with password is high', () => {
+  const s = analyzeSignals(base({ forms: [{ action: 'https://collect.evil.test/p.php', method: 'post', hasPassword: true }] }));
+  assert.ok(s.findings.some(f => f.severity === 'high' && f.title.startsWith('Password form')));
+  const s2 = analyzeSignals(base({ url: 'http://bank.example/', forms: [{ action: 'http://bank.example/login', method: 'post', hasPassword: true }] }));
+  assert.ok(titles(s2).includes('Password field on an unencrypted page'));
+});
+
+test('signals: pop-under markers, ad redirects, affiliate tags, wrapped downloads (seen: xvideos3, dmhy)', () => {
+  const s = analyzeSignals(base({
+    markers: ['.ignore-popunder'],
+    links: [
+      { href: 'https://s.ads.test/v1/d.php?z=5577648&sub3=3' },
+      { href: 'https://chat.test/?ref_id=303d92cf' },
+      ...Array.from({ length: 5 }, (_, i) => ({ href: `https://wrap.test/i9l0/magnet%3A%3Fxt%3Durn%3Abtih%3A${i}` })),
+    ] }));
+  const t = titles(s);
+  for (const x of ['Pop-under code markers in the page', 'Links that go through ad redirects', 'Affiliate / referral links', 'Download links wrapped by another service']) assert.ok(t.includes(x), x + ' missing: ' + t.join('; '));
+});
+
+test('signals: wrapped-link rule needs ≥3 links (a single share link is not flagged)', () => {
+  const s = analyzeSignals(base({ links: [{ href: 'https://twitter.com/intent/tweet?url=https%3A%2F%2Fsite.example.com' }] }));
+  assert.ok(!titles(s).includes('Download links wrapped by another service'));
+});
+
+test('signals: hidden and unsandboxed third-party frames (seen: wnacg ad frames)', () => {
+  const s = analyzeSignals(base({ iframes: [
+    { src: 'https://t.nettrck.test/s1/x', sandbox: false, w: 0, h: 0 },
+    { src: 'https://cdn.creative.test/728x90.html?targetUrl=https%3A%2F%2Fx', sandbox: false, w: 728, h: 90 },
+    { src: 'https://site.example.com/embed', sandbox: false, w: 300, h: 200 }] }));
+  assert.ok(titles(s).includes('Hidden third-party frames'));
+  const u = s.findings.find(f => f.title.startsWith('Third-party frames without'));
+  assert.deepEqual(u.evidence, ['cdn.creative.test']);
+});
+
+test('signals: meta refresh redirect, mixed content, noopener, SRI notes', () => {
+  const s = analyzeSignals(base({ metaRefresh: ['0;url=https://elsewhere.test'], requests: [{ url: 'http://img.test/a.png' }],
+    blank: { total: 12, noOpener: 12 }, scripts: [{ src: 'https://cdn.test/lib.js', integrity: false }, { src: 'https://cdn2.test/lib.js', integrity: true }] }));
+  const t = titles(s);
+  assert.ok(t.includes('Automatic redirect') && t.includes('Insecure content on a secure page') && t.includes('New-tab links without noopener'));
+  assert.deepEqual(s.findings.find(f => f.title.startsWith('Third-party scripts')).evidence, ['cdn.test']);
+});
+
+test('signals: popup finding is medium and worded as unproven', () => {
+  const f = popupFinding(2);
+  assert.equal(f.severity, 'medium');
+  assert.ok(f.detail.includes('If you did not open them yourself'));
+});
+
+test('trackers: HAR regression (operator captures 2026-12-07) — newly listed hosts are known', () => {
+  const hosts = ['s10.histats.com', 'static.cloudflareinsights.com', 'ads.adxadserv.com', 'static.adxadserv.com', 'a.pemsrv.com', 'platform.pubadx.one'];
+  const r = analyzeTrackers({ url: 'https://page.example/', scripts: [], resources: hosts.map(h => `https://${h}/x`) });
+  assert.equal(r.counts.known, 5, r.trackers.map(t => t.name).join(', '));
+});
+
+test('render: signals section escapes evidence and appears in export', () => {
+  const r = buildPageReport({ ...base({ title: '<b>x</b> EVIL.COM', markers: ['.<img src=x onerror=1>'] }), text: EN, blocks: [], headings: [], tables: [], resources: [] });
+  const html = exportHtml(r, REPORT_CSS);
+  assert.ok(html.includes('Suspicious signals') && !html.includes('<img src=x'));
+});
+
+test('signals: e2e regressions — direct magnet links and share buttons are NOT wrapped downloads; local probe not double-counted', () => {
+  const nyaa = analyzeSignals(base({ links: Array.from({ length: 20 }, (_, i) => ({ href: `magnet:?xt=urn:btih:${i}` })) }));
+  assert.ok(!titles(nyaa).includes('Download links wrapped by another service'));
+  const share = analyzeSignals(base({ links: ['https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fsite.example.com', 'https://twitter.com/intent/tweet?url=https%3A%2F%2Fsite.example.com',
+    'https://www.linkedin.com/shareArticle?url=https%3A%2F%2Fsite.example.com', 'https://www.reddit.com/submit?url=https%3A%2F%2Fsite.example.com'].map(href => ({ href })) }));
+  assert.ok(!titles(share).includes('Download links wrapped by another service'), titles(share).join('; '));
+  const probe = analyzeSignals(base({ requests: [{ url: 'http://127.0.0.1:28317/x' }] }));
+  assert.ok(!titles(probe).includes('Insecure content on a secure page'));
+});
+
+test('signals: script-injected ad frames found from the request log (seen: wnacg)', () => {
+  const s = analyzeSignals(base({ requests: [
+    { url: 'https://t.nettrck.test/s1/ebaab301?externalId=59caa', type: 'iframe' },
+    { url: 'https://cdn.creative.test/files/21568/728x90.html?targetUrl=https%3A%2F%2Ft.path.test', type: 'iframe' },
+    { url: 'https://site.example.com/embed?externalId=1', type: 'iframe' }] }));
+  const f = s.findings.find(x => x.title === 'Ad frames loaded through click redirects');
+  assert.ok(f && f.evidence.length === 2, JSON.stringify(f));
+});

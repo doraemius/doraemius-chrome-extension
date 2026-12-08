@@ -1,6 +1,7 @@
 import { takeSnapshot, scrollToHeading, collectRequests } from './content/snapshot.js';
 import { buildPageReport, buildTabReport } from './lib/report.js';
-import { renderReport, exportHtml, networkBlock } from './lib/render.js';
+import { renderReport, exportHtml, networkBlock, signalsBlock } from './lib/render.js';
+import { analyzeSignals, popupFinding } from './lib/signals.js';
 import { analyzeNetwork, mergeRequests } from './lib/network.js';
 import { analyzeTrackers } from './lib/trackers.js';
 import { toCsv, tableToMarkdown, snapshotToMarkdown, escapeHtml } from './lib/format.js';
@@ -22,6 +23,7 @@ let currentTabId = null;
 let watchTimer = null;
 let watchSince = 0;
 const WATCH_MS = 3000;
+let popupsOpened = 0;
 
 function setStatus(msg, isError = false) {
   statusEl.textContent = msg;
@@ -75,9 +77,12 @@ function show(report) {
 function updateBadge(tabId, report) {
   const n = report.data.privacy.counts.known;
   const ai = report.data.network ? report.data.network.ai.filter(a => a.kind === 'direct AI API call').length : 0;
-  chrome.action.setBadgeText({ tabId, text: n ? String(n) : '' });
-  chrome.action.setBadgeBackgroundColor({ tabId, color: '#c0392b' });
-  const bits = [n ? `${n} known tracker${n === 1 ? '' : 's'}` : 'no known trackers', ai ? `${ai} direct AI service call${ai === 1 ? '' : 's'}` : ''].filter(Boolean);
+  const high = report.data.signals ? report.data.signals.counts.high : 0;
+  const text = (n ? String(n) : '') + (high ? '!' : '');
+  chrome.action.setBadgeText({ tabId, text });
+  chrome.action.setBadgeBackgroundColor({ tabId, color: high ? '#c0392b' : n ? '#d68910' : '#5f6368' });
+  const bits = [n ? `${n} known tracker${n === 1 ? '' : 's'}` : 'no known trackers', ai ? `${ai} direct AI service call${ai === 1 ? '' : 's'}` : '',
+    high ? `${high} high-risk signal${high === 1 ? '' : 's'}` : ''].filter(Boolean);
   chrome.action.setTitle({ tabId, title: `Doraemius — ${bits.join(', ')}` });
 }
 
@@ -100,6 +105,7 @@ async function watchTick() {
     currentSnap.resources = [...new Set([...(currentSnap.resources || []), ...result.items.map(i => i.url)])];
     current.data.network = analyzeNetwork(currentSnap);
     current.data.privacy = analyzeTrackers(currentSnap);
+    refreshSignals();
     const body = document.getElementById('network-body');
     if (body) body.innerHTML = networkBlock(current.data.network, { interactive: true, watching: true });
     updateBadge(currentTabId, current);
@@ -109,9 +115,28 @@ async function watchTick() {
   }
 }
 
+function refreshSignals() {
+  if (!current || current.kind !== 'page' || !currentSnap) return;
+  const sig = analyzeSignals(currentSnap);
+  if (popupsOpened) { sig.findings.unshift(popupFinding(popupsOpened)); sig.counts.medium++; }
+  current.data.signals = sig;
+  const body = document.getElementById('signals-body');
+  if (body) body.innerHTML = signalsBlock(sig);
+}
+
+// Tabs the watched page opens by itself (pop-ups / pop-unders). openerTabId needs no extra permission.
+chrome.tabs.onCreated.addListener(tab => {
+  if (!watchTimer || currentTabId == null || tab.openerTabId !== currentTabId) return;
+  popupsOpened++;
+  refreshSignals();
+  updateBadge(currentTabId, current);
+  setStatus(`A new tab was opened from this page (${popupsOpened} so far).`);
+});
+
 function startWatch() {
   if (watchTimer) return;
   watchSince = 0;
+  popupsOpened = 0;
   watchTimer = setInterval(watchTick, WATCH_MS);
   watchTick();
   const body = document.getElementById('network-body');
