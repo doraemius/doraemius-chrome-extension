@@ -10,7 +10,7 @@ import { readFileSync, appendFileSync } from 'node:fs';
 /** @type {[RegExp, string[]][]} */
 const RULES = [
   [/^(manifest\.json|src\/background\.js|src\/content\/)/, ['arch', 'feature', 'privacy', 'test']],
-  [/^src\/.*\.(css|html)$|^src\/lib\/(render|report-css|badge)\.js$|^store-assets\//, ['design', 'feature', 'test']],
+  [/^src\/.*\.(css|html)$|^src\/lib\/(render|report-css|badge)\.js$|^store-assets\/|^icons\//, ['design', 'feature', 'test']],
   [/^src\//, ['feature', 'test']],
   [/^scripts\/check-|^docs\/(privacy|PROMISES)\.md$/, ['privacy', 'test']],
   [/^(package(-lock)?\.json|\.nvmrc|deps-policy\.json)$/, ['dependency', 'test']],
@@ -57,6 +57,7 @@ export function checkReview(body, files, opts = {}) {
   for (const r of required) {
     const row = rows.get(r);
     if (!row) { problems.push(`${r}: missing`); continue; }
+    if (/<[^>]*>/.test(row.evidence)) { problems.push(`${r}: placeholder evidence (replace the <...> text)`); continue; }
     if (row.status === 'done') { if (!row.evidence) problems.push(`${r}: done without evidence`); }
     else if (row.status === 'omitted') {
       if (NEVER_OMIT.has(r)) problems.push(`${r}: cannot be omitted`);

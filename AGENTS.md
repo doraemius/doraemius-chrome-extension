@@ -1,5 +1,7 @@
 # Instructions for coding agents (and humans in a hurry)
 
+New here? [ONBOARD.md](ONBOARD.md) gets you to a passing `npm run verify` and `npm run e2e`.
+
 Read these first, in order: [docs/PROMISES.md](docs/PROMISES.md) (what must never break),
 [docs/FEATURES.md](docs/FEATURES.md) (what exists and how it is verified), [docs/DESIGN.md](docs/DESIGN.md) (UI rules),
 [docs/review/README.md](docs/review/README.md) (reviews and sign-off),
@@ -24,4 +26,6 @@ Read these first, in order: [docs/PROMISES.md](docs/PROMISES.md) (what must neve
    write real evidence; `incomplete`/`failing` when true. The *Agentic review sign-off* check enforces it.
 10. **Dependencies**: none at runtime; development tools only via docs/review/DEPENDENCY.md and `deps-policy.json`.
 11. **CVE patches**: docs/review/CVE.md; label `cve-fix` only when the change just patches a vulnerability.
-12. Do not commit page captures (HAR/MHTML), cookies, or anything from a real person's browsing.
+12. **Releases** follow docs/RELEASE.md; store rules are in docs/STORE.md. Never commit `e2e/results.json`
+    except in a release pull request.
+13. Do not commit page captures (HAR/MHTML), cookies, or anything from a real person's browsing.

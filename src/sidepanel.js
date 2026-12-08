@@ -1,6 +1,6 @@
 import { AI_INTERVIEW_PROMPT } from './lib/ai-interview.js';
 import { buildPageReport, buildTabReport } from './lib/report.js';
-import { renderReport, exportHtml, networkBlock, signalsBlock, scoreBlock } from './lib/render.js';
+import { renderReport, exportHtml, networkBlock, networkTitle, pageActions, signalsBlock, signalsTitle, scoreBlock } from './lib/render.js';
 import { analyzeSignals, popupFinding } from './lib/signals.js';
 import { analyzeNetwork, mergeRequests } from './lib/network.js';
 import { analyzeTrackers } from './lib/trackers.js';
@@ -142,7 +142,13 @@ async function watchTick() {
 
 function refreshScore() {
   const el = document.getElementById('score-body');
-  if (el && current?.kind === 'page') el.innerHTML = scoreBlock(current.data, { interactive: true });
+  if (!el || current?.kind !== 'page') return;
+  el.innerHTML = scoreBlock(current.data, { interactive: true });
+  // Everything else derived from findings that Watch live can change.
+  const actions = document.getElementById('page-actions');
+  if (actions) actions.innerHTML = pageActions(current.data);
+  const net = document.querySelector('#sec-network > summary');
+  if (net) net.textContent = networkTitle(current.data.network);
 }
 
 function refreshSignals() {
@@ -152,7 +158,10 @@ function refreshSignals() {
   current.data.signals = sig;
   const body = document.getElementById('signals-body');
   if (body) body.innerHTML = signalsBlock(sig);
+  const title = document.querySelector('#sec-signals > summary');
+  if (title) title.textContent = signalsTitle(sig);
   refreshScore();
+  updateBadge(currentTabId, current);
 }
 
 // Tabs the watched page opens by itself (pop-ups / pop-unders). openerTabId needs no extra permission.

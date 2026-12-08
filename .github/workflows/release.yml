@@ -1,0 +1,28 @@
+# Push a tag vX.Y.Z (matching manifest.json) → runs all checks and the e2e suite, builds the store ZIP and
+# publishes a GitHub Release with docs/releases/vX.Y.Z.md as its notes. Uploading to the Chrome Web Store
+# stays a manual step by the publisher (docs/RELEASE.md).
+name: Release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, check-latest: true, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: node scripts/check-release.mjs "$GITHUB_REF_NAME"
+      - run: npm run verify
+      - run: npm run audit
+      - run: npm run e2e:install && npm run e2e
+        env: { E2E_RECORD: '1' }
+      - run: npm run package
+      - name: GitHub Release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "$GITHUB_REF_NAME" dist/doraemius-*.zip e2e/results.json --title "$GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"

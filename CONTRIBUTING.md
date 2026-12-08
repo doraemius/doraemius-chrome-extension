@@ -26,7 +26,10 @@ Thanks for helping. The short version: **test first, keep the promises, keep it 
 | End to end | `npm run e2e` | any of the feature checks in `e2e/run.mjs` fails |
 
 Coverage counts `src/lib` only. Browser-side files (`background.js`, `sidepanel.js`, `content/`) are
-covered by the end-to-end checks, listed by feature in `e2e/results.json`.
+covered by the end-to-end checks, listed by feature in docs/FEATURES.md.
+
+First-time contributors: GitHub asks the maintainer to approve the first workflow run of a fork's pull
+request; after that, every push runs the checks. Releases: docs/RELEASE.md.
 
 ## Style
 Plain modern JavaScript (ES modules), no build step, JSDoc types where TypeScript needs help.

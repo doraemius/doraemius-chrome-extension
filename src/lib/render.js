@@ -99,6 +99,11 @@ export function scoreBlock(d, { interactive = false } = {}) {
   return `<div class="score score-${s.overall}"><div class="sc-row">${s.cats.map(item).join('')}</div><p class="sc-sum">${e(s.summary)}</p></div>`;
 }
 
+/** Section title; also used to refresh it when Watch live adds findings. */
+export function signalsTitle(sg) {
+  return sg ? `Suspicious signals — ${sg.counts.high} high · ${sg.counts.medium} medium` : 'Suspicious signals';
+}
+
 export function signalsBlock(sig) {
   if (!sig) return '<p class="muted">Re-run the report to check for suspicious signals.</p>';
   if (!sig.findings.length) return '<p class="ok">No suspicious signals found.</p>';
@@ -108,9 +113,21 @@ export function signalsBlock(sig) {
 }
 
 const LOCAL_KINDS = ['AI model running in your browser', "Your browser's built-in AI", 'AI engine on your computer'];
+/** Report action buttons; re-rendered by Watch live because AI info depends on what has been found. */
+export function pageActions(d) {
+  return `<button data-act="copy-md" title="Copy the page as Markdown">Copy MD</button><button data-act="export-html" title="Save this report as one HTML file">Save HTML</button><button data-act="export-json" title="Save this report as JSON">Save JSON</button>${aiInfoButton(d)}`;
+}
+
+/** Network section title; re-rendered by Watch live. */
+export function networkTitle(n) {
+  const hosts = n ? n.counts.hosts : 0;
+  const aiN = n ? n.ai.filter(a => a.kind === 'direct AI API call').length : 0;
+  return `Network — ${hosts} host${hosts === 1 ? '' : 's'}${aiN ? ` · ${aiN} AI service${aiN === 1 ? '' : 's'}` : ''}`;
+}
+
 function aiInfoButton(d) {
   const k = (d.network && d.network.aiKinds || []).filter(x => LOCAL_KINDS.includes(x.kind));
-  return k.length ? `<button data-act="ai-info" title="Ask the on-device AI about itself (training, instructions, customization, censorship)">AI info</button>` : '';
+  return k.length ? `<button data-act="ai-info" title="Ask the on-device AI about itself (training, instructions, customization, censorship). For AI inside a page, the questions are typed into that page's chat and sent like your own message.">AI info</button>` : '';
 }
 
 export function renderPageReport(r, { interactive = false, watching = false } = {}) {
@@ -121,10 +138,10 @@ export function renderPageReport(r, { interactive = false, watching = false } = 
   parts.push(`<header class="rep-head"><h1 class="one" title="${e(r.title)}">${e(r.title)}</h1><p class="muted one"><a href="${e(r.url)}" title="${e(r.url)}" rel="noreferrer noopener" target="_blank">${e(shortUrl)}</a> · ${e(fmtDate(r.generatedAt))}</p></header>`);
   parts.push(`<div id="score-body">${scoreBlock(d, { interactive })}</div>`);
   if (r.warnings.length) parts.push(`<div class="warn">${r.warnings.map(w => `<p>${e(w)}</p>`).join('')}</div>`);
-  if (interactive) parts.push(`<div class="actions top"><button data-act="copy-md" title="Copy the page as Markdown">Copy MD</button><button data-act="export-html" title="Save this report as one HTML file">Save HTML</button><button data-act="export-json" title="Save this report as JSON">Save JSON</button>${aiInfoButton(d)}</div>`);
+  if (interactive) parts.push(`<div class="actions top" id="page-actions">${pageActions(d)}</div>`);
 
   const sg = d.signals;
-  const sgTitle = sg ? `Suspicious signals — ${sg.counts.high} high · ${sg.counts.medium} medium` : 'Suspicious signals';
+  const sgTitle = signalsTitle(sg);
   parts.push(section('signals', sgTitle, `<div id="signals-body">${signalsBlock(sg)}</div>`, !!sg && (sg.counts.high + sg.counts.medium) > 0));
   parts.push(section('tables', `Tables (${d.tables.length})`, d.tables.length ? d.tables.map((t, i) => tableBlock(t, i, interactive)).join('') : '<p class="muted">No data tables on this page.</p>', d.tables.length > 0));
   parts.push(section('summary', 'Key sentences', d.summary.length
@@ -142,7 +159,7 @@ export function renderPageReport(r, { interactive = false, watching = false } = 
   parts.push(section('privacy', `Privacy — ${d.privacy.counts.known} known trackers`, privacyBlock(d.privacy)));
   const n = d.network;
   const aiN = n ? n.ai.filter(a => a.kind === 'direct AI API call').length : 0;
-  parts.push(section('network', `Network — ${n ? n.counts.hosts : 0} hosts${aiN ? ` · ${aiN} AI service${aiN === 1 ? '' : 's'}` : ''}`, `<div id="network-body">${networkBlock(n, { interactive, watching })}</div>`, aiN > 0));
+  parts.push(section('network', networkTitle(n), `<div id="network-body">${networkBlock(n, { interactive, watching })}</div>`, aiN > 0));
   parts.push(section('links', `Links (${d.links.total})`, kv({ Internal: d.links.internal, External: d.links.external, Images: d.images.total, 'Images missing alt text': d.images.missingAlt })
     + (d.links.topDomains.length ? `<p><strong>Top external domains</strong></p><ul class="mono">${d.links.topDomains.map(x => `<li>${e(x.host)} <small>${e(x.count)}</small></li>`).join('')}</ul>` : ''), false));
   return parts.join('\n');

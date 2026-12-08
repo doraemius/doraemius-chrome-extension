@@ -10,7 +10,7 @@ export function scorePage(d) {
 
   const sg = d.signals;
   if (sg) cats.push({ id: 'signals', label: 'Signals', level: sg.counts.high ? 'red' : sg.counts.medium ? 'yellow' : 'green',
-    text: sg.counts.high || sg.counts.medium ? [sg.counts.high && `${sg.counts.high} high`, sg.counts.medium && `${sg.counts.medium} medium`].filter(Boolean).join(' · ') + ' signals' : 'no suspicious signals', count: sg.counts.high + sg.counts.medium });
+    text: sg.counts.high || sg.counts.medium ? [sg.counts.high && `${sg.counts.high} high`, sg.counts.medium && `${sg.counts.medium} medium`].filter(Boolean).join(' · ') + (sg.counts.high + sg.counts.medium === 1 ? ' signal' : ' signals') : 'no suspicious signals', count: sg.counts.high + sg.counts.medium });
 
   const n = d.network;
   if (n) {

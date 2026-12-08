@@ -1,67 +1,68 @@
-# Doraemius — Page & Tab Reports (Chrome extension)
+# Doraemius — Web & AI Security Checker
 
-Structured, AI-style reports about the page you're on and the tabs you have open.
-**No model, no server, no account, no data collection.** Everything runs in your browser.
+<img src="icons/icon-128.png" width="64" align="right" alt="Doraemius icon">
 
-## Features (v0.7)
-Full list with how each is verified: [docs/FEATURES.md](docs/FEATURES.md).
+A free Chrome extension that shows **who is tracking you, what AI a page is running, and the warning
+signs of scam pages**. Everything runs in your browser. No account, no server, no data collection.
 
-- **Analyze** (toolbar icon or Alt+Shift+D): traffic-light scorecard (Trackers · Signals · AI · Third parties),
-  tables → CSV / Markdown, key sentences (word for word from the page), keywords, outline, reading stats
-  (English and CJK), dates/prices/contacts, links, **Privacy** (known trackers; the badge shows the count).
-- **Network**: hosts the page contacted, **Watch live** while the panel is open, declared destinations (meta CSP,
-  preconnect). Reads the browser's request log, never contents.
-- **AI detection**, each with a confidence level (seen / likely / possible):
-  - direct calls to AI providers and AI chat widgets
-  - AI sites' own chat calls
-  - models running in the browser (downloads, cache, database and file storage, WebAssembly runtimes, GPU shaders)
-  - Chrome's built-in AI
-  - local engines (Ollama, LM Studio and others)
-  - clues that AI is hidden (streamed replies through the site's own server, Ollama-style addresses under another
-    name, large unlabelled downloads, workers, WebSockets).
+## What it catches
 
-  AI that runs only on the site's servers cannot be seen.
-- **AI info**: for on-device AI only, asks the model about its trainer, system prompt, RAG, customization and
-  censorship. Answers are self-reported.
-- **Suspicious signals**: facts that often go with scams, aggressive ads and clone sites:
-  - a public page contacting your computer or home network
-  - a title naming a different domain
-  - password forms that send to another site or over http
-  - pop-under markers, new tabs opened from the page while watching
-  - hidden third-party frames, click-redirect ad frames and links, wrapped downloads
-  - meta-refresh redirects, mixed content, scripts without SRI
+**1. Companies tracking you on an ordinary page.** Known trackers (analytics, ad networks, fingerprinting)
+and every third-party host the page contacted, with the evidence.
 
-  Checked against captures of 9 shady and 17 mainstream sites: no high or medium findings on the mainstream ones.
-- **Tabs**: topic groups, duplicates (close in one click), stale tabs, Chrome tab groups. Needs the optional
-  `tabs` permission.
-- **Toolbar badge**: green ✓ when the report is all green; otherwise grey with the number of findings in
-  yellow or red. The panel follows the active tab: switching tabs shows that tab's report or says a new one is needed.
-- **Export** as one self-contained HTML file or JSON. History keeps your last 25 reports locally.
+![Trackers on a news page](store-assets/screenshots/1-trackers.png)
 
-## Privacy guarantees
-- `npm run check` fails on any network API (`fetch`, XHR, opening a WebSocket/EventSource/WebRTC connection,
-  `sendBeacon`, remote scripts/CSS/images, `eval`) in `src/`, on permissions beyond the v1 set, and on any runtime npm
-  dependency (development tools only). It runs in CI on every pull request.
-- Extension CSP: `connect-src 'none'`.
-- Permissions:
-  - required: `activeTab`, `scripting`, `storage`, `sidePanel`
-  - optional: `tabs`, and host access asked for one site at a time
-- Privacy policy: https://doraemius.github.io/doraemius-chrome-extension/privacy
+**2. AI you were not told about.** Calls to AI providers, AI hidden behind the site's own server, AI models
+running inside your browser, and pages talking to an AI engine on your own computer. Each finding says how
+sure it is: *seen*, *likely* or *possible*.
 
-## Develop
-```sh
-npm ci                 # development tools only; the extension itself has no dependencies
-npm run verify         # lint + type-check + privacy guards + unit tests with coverage gate
-npm run e2e:install    # once: download Chrome for Testing
-npm run e2e            # real extension, real side panel, local test sites (about 2 minutes)
-npm run package        # dist/doraemius-<version>.zip for the Chrome Web Store
-```
-Load for testing: `chrome://extensions` → Developer mode → **Load unpacked** → this folder.
+![Hidden AI found and classified](store-assets/screenshots/2-hidden-ai.png)
 
-Docs: [Architecture](docs/ARCHITECTURE.md) · [Promises](docs/PROMISES.md) · [Testing](docs/TESTING.md) ·
-[Evidence log](docs/EVIDENCE.md) · [Security TODO](docs/TODO-security.md) · [Contributing](CONTRIBUTING.md) ·
-[Features](docs/FEATURES.md) · [Design](docs/DESIGN.md) · [Reviews](docs/review/README.md) · [CVE](docs/review/CVE.md) ·
-[Agents](AGENTS.md) · [Donate](DONATE.md)
+**3. Scam and clone pages.** A title naming another website, password forms that send elsewhere or over
+http, pop-under tabs, ad-redirect links, a public page reaching into your home network.
 
-## Licence
-Apache-2.0. The tracker list in `src/lib/trackers.js` is written for this project.
+![Warning signs on a scam-style page](store-assets/screenshots/3-scam-signals.png)
+
+**4. What the on-device AI says about itself.** For AI running on your device only, **AI info** asks it about
+its trainer, instructions, customization and censorship. The answers are self-reported.
+
+![AI info on an in-browser model](store-assets/doraemius-embedded-ai-info.png)
+
+The toolbar badge turns **green ✓** when a page is clean, and shows a **yellow or red number** when it is not.
+
+## Use it
+1. Install from the Chrome Web Store *(link when published)*, or load it yourself: [ONBOARD.md](ONBOARD.md).
+2. On any page, click the **D** icon (or press **Alt+Shift+D**).
+3. Read the scorecard; open a section for the evidence; **Watch live** to see what the page does next.
+
+Full feature list, and how each feature is tested: [docs/FEATURES.md](docs/FEATURES.md).
+
+## Privacy
+Nothing leaves your browser, and the code is built so that it cannot: it makes no network calls, uses
+no remote code, and asks only for the permissions it needs. Each promise and its automatic check:
+[docs/PROMISES.md](docs/PROMISES.md). Privacy policy: [docs/privacy.md](docs/privacy.md).
+
+## Releases
+| Version | Notes |
+|---|---|
+| 0.7.1 | [Store readiness: icons, new name, screenshots; Watch live refresh fixes](docs/releases/v0.7.1.md) |
+| 0.7.0 | [Badge colours, tab switching, PR pipeline, review sign-off](docs/releases/v0.7.0.md) |
+| 0.6.2 | [End-to-end tests and the bugs they found](docs/releases/v0.6.2.md) |
+| 0.6.1 | [AI info](docs/releases/v0.6.1.md) |
+| 0.6.0 | [Hidden AI detection](docs/releases/v0.6.0.md) |
+| 0.5.0 | [On-device AI detection](docs/releases/v0.5.0.md) |
+| 0.4.x | [0.4.0](docs/releases/v0.4.0.md) · [0.4.1](docs/releases/v0.4.1.md) · [0.4.2](docs/releases/v0.4.2.md) · [0.4.3](docs/releases/v0.4.3.md) · [0.4.4](docs/releases/v0.4.4.md) · [0.4.5](docs/releases/v0.4.5.md) |
+| 0.1–0.3 | [0.1.0](docs/releases/v0.1.0.md) · [0.2.0](docs/releases/v0.2.0.md) · [0.3.0](docs/releases/v0.3.0.md) |
+
+## Contribute
+Start with [ONBOARD.md](ONBOARD.md), then [CONTRIBUTING.md](CONTRIBUTING.md). Agents: [AGENTS.md](AGENTS.md).
+How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/DESIGN.md](docs/DESIGN.md) ·
+[docs/TESTING.md](docs/TESTING.md) · [docs/review/](docs/review/README.md) · [docs/STORE.md](docs/STORE.md).
+
+## What's next
+[TODO: web-embedded AI attacks to detect](docs/TODO-security.md)
+
+## Support the project
+[DONATE.md](DONATE.md): Buy Me a Coffee or Patreon.
+
+Licence: Apache-2.0.

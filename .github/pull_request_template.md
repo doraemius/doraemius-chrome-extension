@@ -12,10 +12,10 @@ not allowed for test, privacy, cve) · `incomplete` · `failing`.
 <!-- agentic-review -->
 | Review | Status | Evidence |
 |---|---|---|
-| arch | omitted | not applicable: reason |
-| feature | incomplete | |
-| design | omitted | not applicable: reason |
-| test | incomplete | |
-| privacy | omitted | not applicable: reason |
-| dependency | omitted | not applicable: reason |
-| docs | incomplete | |
+| arch | omitted | <why not needed> |
+| feature | incomplete | <checklist result> |
+| design | omitted | <why not needed> |
+| test | incomplete | <failing test before; commands and numbers after> |
+| privacy | omitted | <why not needed> |
+| dependency | omitted | <why not needed> |
+| docs | incomplete | <what was updated> |

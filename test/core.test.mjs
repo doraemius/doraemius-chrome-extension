@@ -703,3 +703,38 @@ test('cve-diff: advisories gone in head are fixes; new or unchanged ones are not
   assert.deepEqual(fixedAdvisories(adv('GHSA-b'), adv('GHSA-b', 'GHSA-c')), []);
   assert.deepEqual(fixedAdvisories({}, {}), []);
 });
+
+test('scorecard: one signal is singular', () => {
+  const d = { privacy: { counts: { known: 0 } }, signals: { counts: { high: 0, medium: 1 }, findings: [] } };
+  assert.match(scorePage(d).cats.find(c => c.id === 'signals').text, /^1 medium signal$/);
+});
+
+// --- store packaging rules (docs/STORE.md) ---
+test('store: every file the manifest references exists with exact case; 128 px icon and short description required', async () => {
+  const { checkStore } = await import('../scripts/check-manifest.mjs');
+  const fs = await import('node:fs');
+  const m = JSON.parse(fs.readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
+  const root = new URL('..', import.meta.url).pathname;
+  assert.deepEqual(checkStore(m, root), []);
+  assert.match(checkStore({ ...m, icons: { ...m.icons, 128: 'icons/Icon-128.png' } }, root).join(), /icons\/Icon-128.png: missing/);
+  assert.match(checkStore({ ...m, icons: { 16: m.icons[16] } }, root).join(), /128 px icon/);
+  assert.match(checkStore({ ...m, description: 'x'.repeat(133) }, root).join(), /description.*132/);
+  assert.match(checkStore({ ...m, name: 'x'.repeat(76) }, root).join(), /name.*75/);
+});
+
+test('release: versions match and the version has release notes linked from the README', async () => {
+  const { checkRelease } = await import('../scripts/check-release.mjs');
+  const root = new URL('..', import.meta.url).pathname;
+  assert.deepEqual(checkRelease(root), []);
+  assert.match(checkRelease(root, { manifest: { version: '9.9.9' } }).join(), /package.json.*9.9.9|9.9.9.*package.json/);
+  assert.match(checkRelease(root, { manifest: { version: '9.9.9' }, pkg: { version: '9.9.9' } }).join(), /docs\/releases\/v9.9.9.md: missing/);
+});
+
+test('review: template placeholders never count as evidence', async () => {
+  const { checkReview } = await import('../scripts/check-review.mjs');
+  const fs = await import('node:fs');
+  const tpl = fs.readFileSync(new URL('../.github/pull_request_template.md', import.meta.url), 'utf8');
+  const r = checkReview(tpl, ['docs/TESTING.md']);
+  assert.equal(r.signedOff, false);
+  assert.match(checkReview(FOOT([['docs', 'omitted', '<why not needed>']]), ['README.md']).problems.join(), /docs: placeholder/);
+});

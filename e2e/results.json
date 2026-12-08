@@ -1,20 +1,20 @@
 {
-  "when": "2026-12-08T08:20:41.593Z",
-  "extension": "0.7.0",
-  "commit": "8550290",
+  "when": "2026-12-08T08:46:40.261Z",
+  "extension": "0.7.1",
+  "commit": "b405a5d",
   "chrome": "mac_arm-158.0.8127.107",
-  "pass": 43,
-  "total": 43,
+  "pass": 45,
+  "total": 45,
   "results": [
     {
       "feature": "side panel opens (real panel, real window)",
       "ok": true,
-      "evidence": "jbphdambphhphbfmkdhighpdghgmdjdb"
+      "evidence": "glcppfgokdchohpmkmmndccpncffhjob"
     },
     {
       "feature": "Analyze produces a report with scorecard",
       "ok": true,
-      "evidence": "Version 0.7.0 |  | Analyze | Tabs | History | Solar program approved — Daily News |  | www.dailynews-demo.com/article.html · 12/8/2026"
+      "evidence": "Version 0.7.1 |  | Analyze | Tabs | History | Solar program approved — Daily News |  | www.dailynews-demo.com/article.html · 12/8/2026"
     },
     {
       "feature": "Save JSON downloads a file from the side panel",
@@ -127,6 +127,11 @@
       "evidence": "Remote AI through the site's own server (possible); AI model running in your browser (likely); AI engine on your computer (seen)"
     },
     {
+      "feature": "Watch live updates the action buttons (AI info) and the Network title as findings arrive",
+      "ok": true,
+      "evidence": "{\"btn\":true,\"title\":\"Network — 2 hosts\",\"hosts\":\"Report exported as JSON.\"}"
+    },
+    {
       "feature": "signal: medium \"AI engine on your computer\", no high local-network alert",
       "ok": true,
       "evidence": "medium:Talks to an AI engine on your computer (Ollama)"
@@ -192,9 +197,14 @@
       "evidence": "Medium: New tabs opened from this page"
     },
     {
+      "feature": "signals section title counts match the findings after Watch live adds one",
+      "ok": true,
+      "evidence": "{\"header\":[2,4],\"cards\":[2,4]}"
+    },
+    {
       "feature": "SPA address change: report refreshed for the new address",
       "ok": true,
-      "evidence": "Version 0.7.0 |  | Analyze | Tabs | History | SPA page two |  | www.dailynews-demo.com/spa/page2 · 12/8/2026, 12:20:13 AM |  | Trackers | Signals | 2 | AI | Third parties |  | AI model runni"
+      "evidence": "Version 0.7.1 |  | Analyze | Tabs | History | SPA page two |  | www.dailynews-demo.com/spa/page2 · 12/8/2026, 12:46:12 AM |  | Trackers | Signals | 2 | AI | Third parties |  | AI model runni"
     },
     {
       "feature": "Tabs report finds duplicate tabs",
@@ -214,7 +224,7 @@
     {
       "feature": "History lists saved reports",
       "ok": true,
-      "evidence": "16 saved"
+      "evidence": "19 saved"
     },
     {
       "feature": "shipped build without toolbar click: panel explains to click the D icon (no crash)",

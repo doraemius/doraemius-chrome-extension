@@ -9,11 +9,12 @@
 //   prod build  = the manifest as shipped: checks that without the toolbar click the panel explains
 //                 what to do instead of failing.
 // Usage: node e2e/run.mjs [--headful]
-import { cpSync, mkdtempSync, readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, writeFileSync, readdirSync, existsSync, statSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch, session, CFT } from './cdp.mjs';
+import { shot } from './shots.mjs';
 import { startFixtures, MAIN_PORT } from './fixtures.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -22,6 +23,15 @@ const results = [];
 const check = (feature, ok, evidence = '') => { results.push({ feature, ok: !!ok, evidence: String(evidence).slice(0, 300) }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${feature}${evidence ? '  — ' + String(evidence).slice(0, 160) : ''}`); };
 // Per-step telemetry: always evaluated (some steps have effects), printed only with E2E_DEBUG=1.
 const debug = (...a) => { if (process.env.E2E_DEBUG) console.log('   debug:', ...a); };
+// SHOTS=1: also save 1280x800 screenshots of key scenarios to store-assets/screenshots/.
+const snap = async (env, page, name, caption, open) => {
+  if (!process.env.SHOTS || !page) return;
+  // Show the section the screenshot is about right under the scorecard; collapse the rest.
+  await env.panel.evaluate(`(() => { window.scrollTo(0, 0); document.getElementById('status').textContent = '';
+    for (const d of document.querySelectorAll('details.sec')) d.open = d.id === 'sec-${open}';
+    const s = document.getElementById('sec-${open}'); if (s) s.parentNode.insertBefore(s, document.querySelector('details.sec')); })()`);
+  await shot(env, page, name, caption, join(ROOT, 'store-assets', 'screenshots'));
+};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function build(kind) {
@@ -109,7 +119,12 @@ async function newDownload(env, before, ms = 6000) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     const now = readdirSync(env.downloads).filter(f => !f.endsWith('.crdownload') && !before.includes(f));
-    if (now.length) return join(env.downloads, now[0]);
+    if (now.length) { // wait until the file has content and its size is stable
+      const f = join(env.downloads, now[0]);
+      let last = -1;
+      while (Date.now() < end) { const n = statSync(f).size; if (n > 0 && n === last) return f; last = n; await sleep(150); }
+      return f;
+    }
     await sleep(200);
   }
   return null;
@@ -137,6 +152,7 @@ async function testBuild() {
   if (rep) {
     const tr = rep.data.privacy.trackers.map(t => t.name);
     check('known trackers found (Google Analytics, Meta)', tr.some(n => /Google Analytics/.test(n)) && tr.some(n => /Meta|Facebook/.test(n)), tr.join(', '));
+    await snap(env, art.page, '1-trackers', 'Which companies track you on this page', 'privacy');
     check('table extracted (4 data rows)', rep.data.tables.length === 1 && rep.data.tables[0].rows.length === 5, JSON.stringify(rep.data.tables[0]?.rows?.[1]));
     check('IP inside CDN host name redacted in saved report', !JSON.stringify(rep).includes('203-0-113-55') && JSON.stringify(rep).includes('[ip]'), (JSON.stringify(rep).match(/.{20}\[ip\].{20}/) || [''])[0]);
     check('keywords and key sentences present', rep.data.keywords.length > 0 && rep.data.summary.length > 0, rep.data.keywords.slice(0, 5).map(k => k.term || k).join(', '));
@@ -222,6 +238,9 @@ async function testBuild() {
   check('WebAssembly runtime classified as llama.cpp by export names', has('in-browser AI model', /llama\.cpp/), ai.filter(a => /WebAssembly/.test(a.name)).map(a => a.name).join('; '));
   check('large unlabelled downloads (120 MB) flagged', has('hidden-AI clue', /large data downloads/), ai.filter(a => /large data/.test(a.name)).map(a => a.name).join(''));
   check('verdict: AI engine on your computer + model in browser', (locRep?.data.network.aiKinds || []).some(k => k.kind === 'AI engine on your computer') && (locRep?.data.network.aiKinds || []).some(k => k.kind === 'AI model running in your browser'), (locRep?.data.network.aiKinds || []).map(k => `${k.kind} (${k.confidence})`).join('; '));
+  const live = await env.panel.evaluate(`({ btn: !!document.querySelector('[data-act="ai-info"]'), title: document.querySelector('#sec-network > summary').innerText, hosts: document.getElementById('status').innerText })`);
+  check('Watch live updates the action buttons (AI info) and the Network title as findings arrive', live.btn && /AI service|hosts?\b/.test(live.title) && !/\b1 hosts\b/.test(live.title), JSON.stringify(live));
+  await snap(env, loc.page, '2-hidden-ai', 'AI running in your browser and on your computer, found and classified', 'network');
   check('signal: medium "AI engine on your computer", no high local-network alert', locRep?.data.signals.findings.some(f => f.severity === 'medium' && /AI engine/.test(f.title)) && !locRep?.data.signals.findings.some(f => f.severity === 'high'), locRep?.data.signals.findings.map(f => `${f.severity}:${f.title}`).join('; '));
   await click(env.panel, '[data-act="watch"]').catch(() => {});
   // cache detection on a fresh analysis (model files were cached by the click above)
@@ -274,6 +293,9 @@ async function testBuild() {
   check('signal: ad-redirect link', f.some(x => /redirect/i.test(x)), '');
   const shTxt = await panelText(env);
   check('Watch live: new tab opened from the page counted', /new tab/i.test(shTxt), (shTxt.match(/.{0,40}new tab.{0,40}/i) || [''])[0]);
+  const counts = await env.panel.evaluate(`(() => { const h = document.querySelector('#sec-signals summary').innerText; const m = h.match(/(\\d+) high · (\\d+) medium/); return { header: m ? [+m[1], +m[2]] : null, cards: [document.querySelectorAll('.signals .sig-high').length, document.querySelectorAll('.signals .sig-medium').length] }; })()`);
+  check('signals section title counts match the findings after Watch live adds one', JSON.stringify(counts.header) === JSON.stringify(counts.cards), JSON.stringify(counts));
+  await snap(env, sh.page, '3-scam-signals', 'Warning signs on a scam-style page: clone title, password form, ad redirects', 'signals');
   await click(env.panel, '[data-act="watch"]').catch(() => {});
   await env.sw.evaluate(`chrome.tabs.query({ url: '*://*/other.html' }).then(ts => chrome.tabs.remove(ts.map(t => t.id)))`);
 
@@ -336,7 +358,11 @@ try {
   try { commit = (await import('node:child_process')).execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT }).toString().trim(); } catch {}
   const version = JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8')).version;
   const chrome = (CFT.match(/chrome\/([^/]+)\//) || [])[1] || CFT;
-  writeFileSync(join(ROOT, 'e2e', 'results.json'), JSON.stringify({ when: new Date().toISOString(), extension: version, commit, chrome, pass, total: results.length, results }, null, 2) + '\n');
+  const record = JSON.stringify({ when: new Date().toISOString(), extension: version, commit, chrome, pass, total: results.length, results }, null, 2) + '\n';
+  // Every run: e2e/out/results.json (not committed). E2E_RECORD=1 (releases): also the committed e2e/results.json.
+  mkdirSync(join(ROOT, 'e2e', 'out'), { recursive: true });
+  writeFileSync(join(ROOT, 'e2e', 'out', 'results.json'), record);
+  if (process.env.E2E_RECORD) writeFileSync(join(ROOT, 'e2e', 'results.json'), record);
   console.log(`\n${pass}/${results.length} passed`);
   process.exit(pass === results.length ? 0 : 1);
 }

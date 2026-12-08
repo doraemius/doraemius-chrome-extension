@@ -1,11 +1,11 @@
 ---
-title: Doraemius Chrome Extension
+title: Doraemius — Web & AI Security Checker
 ---
 
-# Doraemius Chrome Extension
+# Doraemius — Web & AI Security Checker
 
-Structural, AI-style page and tab reports that run entirely in your browser. No account, no
-embedded model, no data collection.
+Shows who tracks you, what AI a page runs, and scam warning signs. Runs entirely in your browser. No account, no
+server, no data collection.
 
 - [Privacy Policy](privacy)
 - [Support / issues](https://github.com/doraemius/doraemius-chrome-extension/issues)

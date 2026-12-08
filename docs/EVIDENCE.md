@@ -6,6 +6,7 @@ so nobody has to rediscover them.
 ## Verification runs
 | Date | Extension | What | Result |
 |---|---|---|---|
+| 2026-12-08 | 0.7.1 | `npm run e2e` (+ SHOTS) on Chrome for Testing 158, twice | 45/45 both |
 | 2026-12-08 | 0.7.0 | `npm run e2e` on Chrome for Testing 158 | 43/43 |
 | 2026-12-08 | 0.7.0 | `npm run verify` + `npm run audit` | 82 unit tests; 0 vulnerabilities; 18 packages with verified attestations |
 | 2026-12-08 | 0.7.0 | review sign-off on the untouched PR template | not signed off (3 incomplete), as expected |
@@ -14,7 +15,7 @@ so nobody has to rediscover them.
 | 2026-12-07 | 0.6.2 | `npm run verify` | lint 0, types 0, guards pass, 73 unit tests, coverage 98.8 % lines / 82 % branches |
 | 2026-12-07 | 0.6.2 | coverage gate control (lines=100) | exit 1, as expected |
 
-Latest per-check results: `e2e/results.json`.
+Per-check results of the last release: `e2e/results.json`; of any run: `e2e/out/results.json`.
 
 ## Bugs found by the end-to-end harness (all fixed in 0.6.2)
 - **E1 Async panel listener.** `chrome.runtime.onMessage.addListener(async …)` returns a promise, which Chrome
@@ -28,6 +29,15 @@ Latest per-check results: `e2e/results.json`.
   test; `event-stream` is visible. Fix: Ollama-style `/api/chat` also matched by slow small streaming.
 - **E4 AI info pressed Enter instead of Send.** Distance measured corner to corner, so a Send button next
   to a tall chat box looked 506 px away. Fix: gap between the two boxes.
+
+## Bugs found while making screenshots (fixed in 0.7.1, each with a failing e2e check first)
+- **E5** Signals section title and badge kept old counts when Watch live added a finding.
+- **E6** AI info button and Network title not refreshed when Watch live found on-device AI.
+- **E7** "1 hosts", "1 medium signals".
+- **E8** (harness) Save HTML read while still downloading → wait for a stable size.
+- **E9** (packaging) No icon in the package; the store rejects that. Added icons and a manifest check.
+- **E10** (process) PR template placeholders counted as review evidence; checker now rejects `<...>`.
+- **E11** (process) Committed e2e results rewritten by every run → conflicts in contributor PRs; now `e2e/out/`.
 
 ## Bugs found earlier (from live use)
 - Side panel cannot get `activeTab` → page reads moved to the service worker (0.3.x).

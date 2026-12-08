@@ -1,6 +1,6 @@
 # Features and how each is verified
 
-Version 0.7.0. **e2e** = a check in `e2e/run.mjs` (results in `e2e/results.json`), **unit** = `test/core.test.mjs`,
+Version 0.7.1. **e2e** = a check in `e2e/run.mjs` (release record: `e2e/results.json`), **unit** = `test/core.test.mjs`,
 **manual** = cannot be automated (see docs/TESTING.md).
 
 ## Starting a report
@@ -26,6 +26,7 @@ Version 0.7.0. **e2e** = a check in `e2e/run.mjs` (results in `e2e/results.json`
 | All-green report: green badge with ✓ | unit + e2e |
 | Yellow report: grey badge, number of yellow findings in yellow | unit + e2e |
 | Red report: grey badge, number of red findings in red (99+ cap, `!` if no count) | unit + e2e |
+| Badge, signals title, Network title and AI info button refresh while Watch live adds findings | e2e |
 
 ## Page report
 | Feature | Verified by |

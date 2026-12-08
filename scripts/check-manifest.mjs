@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Fails if the manifest asks for more than the v1 permission budget, or if any dependency appears.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { join, dirname, basename } from 'node:path';
 
 const ALLOWED = new Set(['activeTab', 'scripting', 'storage', 'sidePanel']);
 const ALLOWED_OPTIONAL = new Set(['tabs']);
@@ -23,8 +24,31 @@ export function checkManifest(m, pkg) {
   return errs;
 }
 
+/** Exact-case existence (macOS is case-insensitive; the store and Linux are not). */
+function existsExact(root, rel) {
+  const full = join(root, rel);
+  return existsSync(full) && readdirSync(dirname(full)).includes(basename(full));
+}
+
+/**
+ * Chrome Web Store packaging rules (docs/STORE.md): referenced files exist, 128 px icon, length limits.
+ * @param {any} m manifest  @param {string} root folder that will be zipped
+ * @returns {string[]} problems
+ */
+export function checkStore(m, root) {
+  const errs = [];
+  if (!m.icons?.['128']) errs.push('a 128 px icon is required (manifest icons["128"])');
+  if ((m.name || '').length > 75) errs.push(`name is ${m.name.length} characters; the limit is 75`);
+  if ((m.description || '').length > 132) errs.push(`description is ${m.description.length} characters; the limit is 132`);
+  const refs = [...Object.values(m.icons || {}), ...Object.values(m.action?.default_icon || {}),
+    m.background?.service_worker, m.side_panel?.default_path].filter(Boolean);
+  for (const r of refs) if (!existsExact(root, r)) errs.push(`${r}: missing (or wrong letter case)`);
+  return errs;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const errs = checkManifest(JSON.parse(readFileSync('manifest.json', 'utf8')), JSON.parse(readFileSync('package.json', 'utf8')));
+  const m = JSON.parse(readFileSync('manifest.json', 'utf8'));
+  const errs = [...checkManifest(m, JSON.parse(readFileSync('package.json', 'utf8'))), ...checkStore(m, '.')];
   if (errs.length) { console.error('manifest check FAILED:\n' + errs.join('\n')); process.exit(1); }
   console.log('manifest check passed');
 }

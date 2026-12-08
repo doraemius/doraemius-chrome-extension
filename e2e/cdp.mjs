@@ -19,14 +19,14 @@ function findCft() {
   throw new Error('Chrome for Testing not found: run `npm run e2e:install` or set CFT');
 }
 
-/** @param {{extDir: string, args?: string[], headless?: boolean, port?: number}} opts */
+/** @param {{extDir?: string, args?: string[], headless?: boolean, port?: number}} opts */
 export async function launch({ extDir, args = [], headless = true, port }) {
   // Pick a free port, so we never attach to a browser left over from an earlier run.
   if (!port) port = await new Promise(res => { const srv = net.createServer().listen(0, '127.0.0.1', () => { const p = /** @type {import('node:net').AddressInfo} */ (srv.address()).port; srv.close(() => res(p)); }); });
   const profile = mkdtempSync(join(tmpdir(), 'dor-e2e-'));
   const proc = spawn(CFT, [
     `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, '--no-first-run', '--no-default-browser-check',
-    '--disable-features=DisableLoadExtensionCommandLineSwitch,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,HttpsFirstModeV2ForTypicallySecureUsers', `--load-extension=${extDir}`, `--disable-extensions-except=${extDir}`,
+    '--disable-features=DisableLoadExtensionCommandLineSwitch,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,HttpsFirstModeV2ForTypicallySecureUsers', ...(extDir ? [`--load-extension=${extDir}`, `--disable-extensions-except=${extDir}`] : []),
     ...(headless ? ['--headless=new'] : ['--window-position=-2400,0', '--window-size=1400,900']), ...args, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   let wsUrl;

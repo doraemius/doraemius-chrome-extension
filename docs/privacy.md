@@ -35,7 +35,7 @@ Everything it creates stays in your browser on your device.
 
 ## Permissions
 - Always: `activeTab` (read the page you click on), `scripting`, `storage`, `sidePanel`.
-- Optional, asked when you use the feature: `tabs` (for Organize my tabs) and access to **one site at a time**
+- Optional, asked when you use the feature: `tabs` (for the **Tabs** report) and access to **one site at a time**
   (to re-analyze after the page changes, or for Watch AI from page load). You can remove these in Chrome's
   extension settings. Everything they expose is processed locally.
 

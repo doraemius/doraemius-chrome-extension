@@ -50,6 +50,8 @@ has already analyzed, the panel button asks for that one site's optional host pe
 | `scripts/check-deps.mjs` + `deps-policy.json` | dependency allowlist / ban list | unit |
 | `scripts/check-review.mjs` | agentic review sign-off from the PR footer | unit |
 | `scripts/check-runtime.mjs`, `cve-diff.mjs` | Node LTS window; which advisories a PR fixes | unit |
+| `scripts/check-release.mjs` | versions match, release note exists and is linked | unit |
+| `scripts/render-icons.mjs`, `fit-store-image.mjs`, `e2e/shots.mjs` | icons and 1280x800 screenshots, drawn by Chrome | manual look |
 | `scripts/install-cft.mjs` | Chrome for Testing download with built-in fetch | e2e (CI) |
 | `.github/workflows/` | `ci.yml` (verify, e2e), `review.yml` (sign-off), `security.yml` (daily), `cve-label.yml` | first run on GitHub |
 
@@ -64,6 +66,7 @@ has already analyzed, the panel button asks for that one site's optional host pe
 pull request ──▶ ci.yml: verify (lint, types, guards, deps, coverage, npm audit, runtime) ──▶ e2e (Chrome for Testing)
              └─▶ review.yml: Agentic review sign-off (PR footer vs changed files)
 daily ─────────▶ security.yml: npm audit + Node LTS window ──▶ issue labelled `cve`
+tag vX.Y.Z ────▶ release.yml: all checks + e2e ──▶ store ZIP + GitHub Release (store upload is manual)
 Dependabot PR ─▶ cve-label.yml: advisories removed? ──▶ label `cve-fix` (CVE-only review)
 ```
 Branch protection requires `verify`, `e2e`, `Agentic review sign-off` (docs/review/README.md).

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Doraemius icon: a "D" lens over a page. 96x96 artwork, 16 px transparent padding (Chrome Web Store rule). -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1a73e8"/><stop offset="1" stop-color="#0b4fb3"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="96" height="96" rx="22" fill="url(#g)"/>
+  <path d="M42 36h22c17 0 28 11 28 28s-11 28-28 28H42z" fill="none" stroke="#fff" stroke-width="10" stroke-linejoin="round"/>
+  <circle cx="64" cy="64" r="9" fill="#fdd663"/>
+</svg>

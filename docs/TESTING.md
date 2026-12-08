@@ -21,7 +21,9 @@ CI (`.github/workflows/ci.yml`) runs `verify` + `npm audit` + runtime check, the
 - `e2e/run.mjs`: two builds.
   - **test build**: adds `<all_urls>` and `tabs`, because automation cannot click the toolbar icon.
   - **prod build**: the shipped manifest; checks the panel explains "click the D icon" instead of crashing.
-- Output: PASS/FAIL per feature, and `e2e/results.json` (extension version, commit, Chrome version, every check
+- Output: PASS/FAIL per feature, and `e2e/out/results.json` (ignored by git; CI artifact). The committed
+  `e2e/results.json` is the **release record**, written only with `E2E_RECORD=1` (release.yml attaches it to the GitHub Release).
+  Each record has (extension version, commit, Chrome version, every check
   with its evidence). `E2E_DEBUG=1` prints per-step telemetry.
 
 ## Proving the tests can fail (controls)
