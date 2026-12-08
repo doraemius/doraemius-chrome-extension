@@ -505,3 +505,10 @@ test('network: AI site own chat calls detected, ids redacted (seen: claude.ai, l
   assert.ok(!JSON.stringify(n.ai).includes(conv));
   assert.ok(analyzeNetwork({ url: 'https://news.example/', requests: [R('https://news.example/api/comments/completion', 'fetch')] }).ai.length === 0);
 });
+
+test('network: on claude.ai, api.anthropic.com is the site\'s own service, not a direct call (seen: live)', () => {
+  const n = analyzeNetwork({ url: 'https://claude.ai/chat/x', requests: [R('https://api.anthropic.com/x', 'fetch')] });
+  assert.equal(n.ai.filter(a => a.kind === 'direct AI API call').length, 0);
+  assert.ok(n.ai.some(a => a.kind === "AI site's own service"));
+  assert.equal(analyzeNetwork({ url: 'https://shop.example/', requests: [R('https://api.anthropic.com/v1/messages', 'fetch')] }).ai.filter(a => a.kind === 'direct AI API call').length, 1);
+});

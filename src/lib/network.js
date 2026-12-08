@@ -153,12 +153,18 @@ export function analyzeNetwork(snap) {
     if (!f) ai.push(f = { name, kind, evidence: [] });
     if (!f.evidence.includes(ev) && f.evidence.length < 5) f.evidence.push(ev);
   };
+  const pageHost = page ? page.hostname.toLowerCase() : '';
+  const aiSite = (AI_SITES.find(([, pats]) => matchHost(pageHost, pats)) || [null])[0];
+  // On an AI company's own site, its own API hosts are the product, not "a page calling AI directly".
+  const OWN = { 'Claude (Anthropic)': ['Anthropic'], 'ChatGPT / OpenAI': ['OpenAI'], 'Google Gemini': ['Google Gemini', 'Google Vertex AI'],
+    'Mistral Le Chat': ['Mistral'], 'DeepSeek': ['DeepSeek'], 'Grok': ['xAI'], 'Perplexity': ['Perplexity'] };
+  const own = new Set(OWN[aiSite] || []);
   const scriptSrcs = (snap.scripts || []).map(s => s.src).filter(Boolean);
   for (const url of [...reqs.map(r => r.url), ...scriptSrcs]) {
     const u = parse(url);
     if (!u) continue;
     const h = u.hostname.toLowerCase();
-    for (const [name, pats] of AI_PROVIDERS) if (matchHost(h, pats)) addAi(name, 'direct AI API call', h);
+    for (const [name, pats] of AI_PROVIDERS) if (matchHost(h, pats)) addAi(name, own.has(name) ? "AI site's own service" : 'direct AI API call', h);
     for (const [name, pats] of AI_WIDGETS) if (matchHost(h, pats)) addAi(name, 'AI chat widget', h);
   }
   for (const r of reqs) {
@@ -169,8 +175,6 @@ export function analyzeNetwork(snap) {
       if (re.test(u.pathname)) { addAi(what, 'AI-looking endpoint', redactEmbeddedIp(u.hostname.toLowerCase()) + redactIds(u.pathname).slice(0, 80)); break; }
     }
   }
-  const pageHost = page ? page.hostname.toLowerCase() : '';
-  const aiSite = (AI_SITES.find(([, pats]) => matchHost(pageHost, pats)) || [null])[0];
 
   const inline = (snap.scripts || []).map(s => s.inline || '').join('\n');
   const signals = SDK_SIGNALS.filter(([sig]) => inline.includes(sig)).map(([, what]) => what);

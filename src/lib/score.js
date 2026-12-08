@@ -19,7 +19,10 @@ export function scorePage(d) {
     const widgets = n.ai.filter(a => a.kind === 'AI chat widget');
     const secret = n.exposedKeys.some(x => !/^Google/.test(x.kind));
     let level = 'green', text = 'no AI calls seen from the browser';
-    if (n.aiSite) { level = 'yellow'; text = `this site is an AI service (${n.aiSite})`; }
+    if (n.aiSite) {
+      const sent = looking.filter(a => / sent$/.test(a.name)).reduce((k, a) => k + a.evidence.length, 0);
+      level = 'yellow'; text = `this site is an AI service (${n.aiSite})${sent ? ' · your messages go to it' : ''}`;
+    }
     if (widgets.length) { level = 'yellow'; text = `AI chat widget: ${widgets.map(w => w.name).join(', ')}`; }
     if (looking.length) { level = 'yellow'; text = `${plural(looking.length, 'AI-looking endpoint')}`; }
     if (direct.length) { level = 'yellow'; text = `calls ${direct.map(a => a.name).join(', ')} directly`; }
