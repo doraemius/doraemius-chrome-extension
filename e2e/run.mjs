@@ -24,13 +24,15 @@ const check = (feature, ok, evidence = '') => { results.push({ feature, ok: !!ok
 // Per-step telemetry: always evaluated (some steps have effects), printed only with E2E_DEBUG=1.
 const debug = (...a) => { if (process.env.E2E_DEBUG) console.log('   debug:', ...a); };
 // SHOTS=1: also save 1280x800 screenshots of key scenarios to store-assets/screenshots/.
-const snap = async (env, page, name, caption, open) => {
+const snap = async (env, page, name, caption, open, pageZoom) => {
   if (!process.env.SHOTS || !page) return;
+  // The suite clicks with real mouse events; park the pointer so no button shows a hover state.
+  await env.panel.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
   // Show the section the screenshot is about right under the scorecard; collapse the rest.
-  await env.panel.evaluate(`(() => { window.scrollTo(0, 0); document.getElementById('status').textContent = '';
+  await env.panel.evaluate(`(() => { window.scrollTo(0, 0); document.getElementById('status').textContent = ''; document.activeElement?.blur();
     for (const d of document.querySelectorAll('details.sec')) d.open = d.id === 'sec-${open}';
     const s = document.getElementById('sec-${open}'); if (s) s.parentNode.insertBefore(s, document.querySelector('details.sec')); })()`);
-  await shot(env, page, name, caption, join(ROOT, 'store-assets', 'screenshots'));
+  await shot(env, page, name, caption, join(ROOT, 'store-assets', 'screenshots'), pageZoom);
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -210,6 +212,7 @@ async function testBuild() {
   const kinds = (remRep?.data.network.aiKinds || []).map(k => `${k.kind} (${k.confidence})`);
   check('Watch live: direct AI provider call (Mistral) detected', remRep?.data.network.ai.some(a => a.kind === 'direct AI API call' && /Mistral/.test(a.name)), kinds.join('; '));
   check('streamed reply through site proxy detected (/api/sync-state, event-stream)', remRep?.data.network.ai.some(a => a.kind === 'streamed reply'), remRep?.data.network.ai.filter(a => a.kind === 'streamed reply').map(a => a.evidence[0]).join(', '));
+  await snap(env, rem.page, '5-watch-live', 'Watch live: a help chat sends your question straight to an AI provider', 'network');
   await click(env.panel, '[data-act="watch"]').catch(() => {});
 
   // 3. Local / in-browser AI after Analyze: Ollama, WebSocket, worker, wasm (ggml), cache, big downloads.
@@ -253,7 +256,7 @@ async function testBuild() {
   if (!asked) debug('buttons:', await loc.page.evaluate(`(() => { const box = document.getElementById('chat'); const br = box.getBoundingClientRect(); return [...document.querySelectorAll('button')].map(b => { const r = b.getBoundingClientRect(); const l = ((b.getAttribute('aria-label') || '') + ' ' + (b.title || '') + ' ' + (b.innerText || '')).trim(); return l + ' rects=' + b.getClientRects().length + ' match=' + /\\b(send|submit)\\b/i.test(l) + ' d=' + Math.round(Math.hypot(r.left - br.right, r.top - br.bottom)) + ' dis=' + b.disabled; }).join(' ; '); })()`));
   if (!asked) debug('ai-info status:', await env.panel.evaluate(`document.getElementById('status').innerText`), '| chat value =', await loc.page.evaluate(`document.getElementById('chat').value.slice(0, 40)`));
   check('AI info types the questions into the page chat and presses Send (not a look-alike button)', asked && /Trainer/.test(asked) && /Censorship/.test(asked) && !(await loc.page.evaluate('window.__wrong || false')), asked ? asked.slice(0, 60) : 'nothing sent');
-  await snap(env, loc.page, '4-ai-info', 'AI info: ask the on-device AI about its trainer, instructions and limits', 'network');
+  await snap(env, loc.page, '4-ai-info', 'AI info: ask the on-device AI about its trainer, instructions and limits', 'network', 1); // the answer needs the room
 
   // 4. Watch AI from page load (opt-in, registers document_start probe, reloads).
   const onl = await openTab(env, '/ai-onload.html');

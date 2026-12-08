@@ -44,10 +44,12 @@ only when you click its icon. Open source (Apache-2.0): https://github.com/dorae
 | Screenshot 2 | `2-hidden-ai.png` | 1280×800 |
 | Screenshot 3 | `3-scam-signals.png` | 1280×800 |
 | Screenshot 4 | `4-ai-info.png` | 1280×800 |
+| Screenshot 5 | `5-watch-live.png` | 1280×800 |
 | Small promo tile | `promo-small.png` | 440×280 |
 | Marquee (optional) | `promo-marquee.png` | 1400×560 |
 
-Screenshots are taken from the real extension on local demo pages (`npm run shots`); the AI-info answer is
+Screenshots are taken from the real extension on local demo pages (`npm run shots`), rendered at 1.25× so the
+panel stays readable at the store's 640×400 display size (checked at that size before each update); the AI-info answer is
 the demo page's canned reply and is labelled so.
 
 **Links:** Homepage `https://github.com/doraemius/doraemius-chrome-extension` ·
