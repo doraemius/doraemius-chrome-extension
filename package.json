@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/",
-    "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/lib/** --test-coverage-lines=95 --test-coverage-branches=80 --test-coverage-functions=90 test/",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/lib/** --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 test/",
     "lint": "eslint .",
     "typecheck": "tsc -p .",
     "check": "node scripts/check-no-network.mjs src && node scripts/check-manifest.mjs && node scripts/build-probe.mjs --check && node scripts/check-release.mjs",

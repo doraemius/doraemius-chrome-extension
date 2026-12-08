@@ -32,7 +32,8 @@ export function scorePage(d) {
     if (engines.length) { level = 'yellow'; text = `talks to an AI engine on your computer (${engines.map(a => a.name).join(', ')})`; }
     if (local.length) { level = 'yellow'; text = 'runs an AI model inside your browser (downloads model files)'; }
     if (widgets.length) { level = 'yellow'; text = `AI chat widget: ${widgets.map(w => w.name).join(', ')}`; }
-    if (looking.length) { level = 'yellow'; text = `${plural(looking.length, 'AI-looking endpoint')}`; }
+    // On an AI site its own chat endpoint is expected; keep the AI-site wording (and its "messages go to it" note).
+    if (looking.length && !n.aiSite) { level = 'yellow'; text = `${plural(looking.length, 'AI-looking endpoint')}`; }
     if (direct.length) { level = 'yellow'; text = `calls ${direct.map(a => a.name).join(', ')} directly`; }
     const kinds = (n.aiKinds || []).filter(x => x.confidence !== 'possible');
     if (kinds.length && !direct.length) { level = 'yellow'; text = kinds.map(x => `${x.kind} (${x.confidence})`).join(' · '); }

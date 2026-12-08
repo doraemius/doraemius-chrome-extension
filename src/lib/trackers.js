@@ -135,7 +135,7 @@ function matchesSuffix(hp, host, suffix) {
 }
 
 /**
- * @param {{url:string, scripts:{src?:string, inline?:string}[], resources:string[]}} snap
+ * @param {{url:string, scripts?:{src?:string, inline?:string}[], resources?:string[]}} snap
  * @returns {{trackers:{name,category,evidence:string[]}[], thirdPartyHosts:string[], counts:{known:number, thirdPartyHosts:number, byCategory:Record<string, number>}}}
  */
 export function analyzeTrackers(snap) {

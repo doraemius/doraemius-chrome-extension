@@ -298,7 +298,7 @@ export function analyzeNetwork(snap) {
     const u = parse(r.url);
     if (!u) continue;
     const h = redactEmbeddedIp(u.hostname.toLowerCase());
-    if (!hosts.has(h)) hosts.set(h, { host: h, thirdParty: siteOf(h) !== pageSite && !sameOwner(h, page.hostname), total: 0, scripted: 0, types: {} });
+    if (!hosts.has(h)) hosts.set(h, { host: h, thirdParty: siteOf(h) !== pageSite && !(page && sameOwner(h, page.hostname)), total: 0, scripted: 0, types: {} });
     const e = hosts.get(h);
     e.total++;
     if (SCRIPTED.has(r.type)) e.scripted++;
