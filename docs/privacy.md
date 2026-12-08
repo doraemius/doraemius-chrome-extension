@@ -4,11 +4,24 @@ title: Doraemius Chrome Extension — Privacy Policy
 
 # Privacy Policy
 
-**Effective:** 2026-12-08 · **Publisher:** Doraemius
+**Effective:** 2026-12-08 (updated: on-device data disclosure) · **Publisher:** Doraemius
 
 ## Summary
-The Doraemius Chrome extension **does not collect, transmit, sell or share any user data.**
-Everything it creates stays in your browser on your device.
+The Doraemius Chrome extension **reads and stores data only on your device. It sends nothing to Doraemius or to
+anyone else, and it does not sell or share user data.** Everything it creates stays in your browser.
+
+## Data the extension handles (on your device only)
+These match the disclosures on the Chrome Web Store listing:
+
+| Type | What, and when | Where it stays |
+|---|---|---|
+| **Website content** | Text, links, forms, scripts and other parts of the page you analyze, after you click the toolbar icon or press the shortcut | your browser; the latest reading per tab until the browser closes |
+| **Web history** | Saved reports: page address, title and time of the pages you analyzed (your last 25) | your browser, until you delete them |
+| **User activity** | The page's network requests (addresses, types, timing; not their contents), while you analyze or press Watch live | your browser, inside the report |
+
+The extension does not ask for or look for personal, health, financial or login information, messages or
+location. Such information can appear inside a page you analyze; it is treated like the rest of the page
+content and stays on your device.
 
 ## What the extension stores, and where
 - **Saved reports** (your last 25) are stored **locally** with `chrome.storage.local`. "Delete all saved
@@ -44,7 +57,7 @@ The use of information received through Chrome APIs adheres to the Chrome Web St
 Data Policy, including the Limited Use requirements.
 
 ## Children
-The extension collects no personal information from anyone, including children.
+The extension sends no personal information about anyone, including children, off the device.
 
 ## Changes
 Changes to this policy are published in this repository with a new effective date.
