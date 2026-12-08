@@ -126,7 +126,7 @@ export async function startFixtures() {
   const main = http.createServer(mainHandler);
   const ollama = http.createServer(ollamaHandler);
   ollama.on('upgrade', acceptWebSocket);
-  await new Promise(r => main.listen(MAIN_PORT, '127.0.0.1', r));
-  await new Promise(r => ollama.listen(OLLAMA_PORT, '127.0.0.1', r));
+  await new Promise(r => main.listen(MAIN_PORT, '127.0.0.1', () => r(null)));
+  await new Promise(r => ollama.listen(OLLAMA_PORT, '127.0.0.1', () => r(null)));
   return () => { main.close(); ollama.close(); };
 }

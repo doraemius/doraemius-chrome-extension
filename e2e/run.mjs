@@ -9,17 +9,19 @@
 //   prod build  = the manifest as shipped: checks that without the toolbar click the panel explains
 //                 what to do instead of failing.
 // Usage: node e2e/run.mjs [--headful]
-import { cpSync, mkdtempSync, readFileSync, writeFileSync, readdirSync, rmSync, existsSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launch, session } from './cdp.mjs';
+import { launch, session, CFT } from './cdp.mjs';
 import { startFixtures, MAIN_PORT } from './fixtures.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const HEADFUL = process.argv.includes('--headful');
 const results = [];
 const check = (feature, ok, evidence = '') => { results.push({ feature, ok: !!ok, evidence: String(evidence).slice(0, 300) }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${feature}${evidence ? '  — ' + String(evidence).slice(0, 160) : ''}`); };
+// Per-step telemetry: always evaluated (some steps have effects), printed only with E2E_DEBUG=1.
+const debug = (...a) => { if (process.env.E2E_DEBUG) console.log('   debug:', ...a); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function build(kind) {
@@ -54,7 +56,7 @@ async function start(kind) {
   await cdp.send('Browser.grantPermissions', { origin: `chrome-extension://${id}`, permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'] }).catch(() => {});
   for (const perm of ['localNetworkAccess', 'localNetwork', 'loopbackNetwork']) {
     const r = await cdp.send('Browser.grantPermissions', { origin: 'http://www.dailynews-demo.com', permissions: [perm] }).then(() => 'granted').catch(e => e.message);
-    console.log(`   debug: grant ${perm}: ${r}`);
+    debug(`grant ${perm}: ${r}`);
   }
 
   // Open the real side panel: a click in an extension page is a user gesture for sidePanel.open.
@@ -100,7 +102,7 @@ async function analyze(env) {
   await env.panel.evaluate(`document.getElementById('out').innerHTML = ''`);
   await click(env.panel, '#btn-page');
   const t = await waitFor(env.panel, `document.querySelector('#out .score') ? document.body.innerText : null`, 10000);
-  if (!t) console.log('   debug: status=', await env.panel.evaluate(`document.getElementById('status').innerText`), ' active=', await env.panel.evaluate(`chrome.tabs.query({active:true,currentWindow:true}).then(t => t.map(x => x.id + ' ' + x.url))`));
+  if (!t) debug('status:', await env.panel.evaluate(`document.getElementById('status').innerText`), ' active=', await env.panel.evaluate(`chrome.tabs.query({active:true,currentWindow:true}).then(t => t.map(x => x.id + ' ' + x.url))`));
   return t;
 }
 async function newDownload(env, before, ms = 6000) {
@@ -163,15 +165,15 @@ async function testBuild() {
   await analyze(env);
   await click(env.panel, '[data-act="watch"]');
   await sleep(600);
-  console.log('   debug: after watch click status =', await env.panel.evaluate(`document.getElementById('status').innerText`), '| button:', await env.panel.evaluate(`document.querySelector('[data-act="watch"]')?.innerText`));
+  debug('after watch click status:', await env.panel.evaluate(`document.getElementById('status').innerText`), '| button:', await env.panel.evaluate(`document.querySelector('[data-act="watch"]')?.innerText`));
   await rem.page.evaluate(`document.getElementById('go').click()`);
   const remDone = await waitFor(rem.page, `document.title.includes('done')`, 10000);
-  console.log('   debug: remote page finished =', !!remDone, await rem.page.evaluate(`location.href + ' ' + document.title`));
-  console.log('   debug: sse =', await rem.page.evaluate(`fetch('/api/sync-state',{method:'POST'}).then(r => r.text()).then(t => t.length).catch(e => 'ERR ' + e.message)`));
+  debug('remote page finished:', !!remDone, await rem.page.evaluate(`location.href + ' ' + document.title`));
+  debug('sse:', await rem.page.evaluate(`fetch('/api/sync-state',{method:'POST'}).then(r => r.text()).then(t => t.length).catch(e => 'ERR ' + e.message)`));
   await sleep(4000);
-  console.log('   debug: watching status =', await env.panel.evaluate(`document.getElementById('status').innerText`), '| perf entries in page:', await rem.page.evaluate(`performance.getEntriesByType('resource').map(e => e.initiatorType + ' ' + e.name.slice(-30)).join(', ')`));
+  debug('watching status:', await env.panel.evaluate(`document.getElementById('status').innerText`), '| perf entries in page:', await rem.page.evaluate(`performance.getEntriesByType('resource').map(e => e.initiatorType + ' ' + e.name.slice(-30)).join(', ')`));
   const remRep = await exportJson(env);
-  console.log('   debug: remote ai =', JSON.stringify(remRep?.data.network.ai), ' requests=', remRep?.data.network.counts.requests, ' panel status=', await env.panel.evaluate(`document.getElementById('status').innerText`));
+  debug('remote ai:', JSON.stringify(remRep?.data.network.ai), ' requests=', remRep?.data.network.counts.requests, ' panel status=', await env.panel.evaluate(`document.getElementById('status').innerText`));
   const kinds = (remRep?.data.network.aiKinds || []).map(k => `${k.kind} (${k.confidence})`);
   check('Watch live: direct AI provider call (Mistral) detected', remRep?.data.network.ai.some(a => a.kind === 'direct AI API call' && /Mistral/.test(a.name)), kinds.join('; '));
   check('streamed reply through site proxy detected (/api/sync-state, event-stream)', remRep?.data.network.ai.some(a => a.kind === 'streamed reply'), remRep?.data.network.ai.filter(a => a.kind === 'streamed reply').map(a => a.evidence[0]).join(', '));
@@ -183,18 +185,18 @@ async function testBuild() {
   await click(env.panel, '[data-act="watch"]');
   await loc.page.evaluate(`document.getElementById('go').click()`);
   for (const [name, js] of [['ndjson', `fetch('http://localhost:11434/api/chat',{method:'POST',body:'{}'}).then(r => r.headers.get('content-type') + ' ' + r.status)`], ['wasm', `fetch('/runtime.wasm').then(r => r.arrayBuffer()).then(b => WebAssembly.instantiate(b)).then(() => 'ok')`], ['cache', `caches.open('webllm/model').then(c => c.put('http://huggingface.co/org/m/resolve/main/params_shard_0.bin', new Response('x'))).then(() => 'ok')`], ['pack', `fetch('/assets/pack0.bin').then(r => r.arrayBuffer()).then(b => b.byteLength)`]])
-    console.log('   debug: step', name, '=', await loc.page.evaluate(js + `.catch(e => 'ERR ' + e.message)`));
-  console.log('   debug: local fetch =', await loc.page.evaluate(`fetch('http://localhost:11434/api/tags').then(r => r.status).catch(e => 'ERR ' + e.message)`));
+    debug('step:', name, '=', await loc.page.evaluate(js + `.catch(e => 'ERR ' + e.message)`));
+  debug('local fetch:', await loc.page.evaluate(`fetch('http://localhost:11434/api/tags').then(r => r.status).catch(e => 'ERR ' + e.message)`));
   const locDone = await waitFor(loc.page, `document.title.includes('done')`, 20000);
-  console.log('   debug: local page finished =', !!locDone, await loc.page.evaluate('document.title'));
+  debug('local page finished:', !!locDone, await loc.page.evaluate('document.title'));
   await sleep(4000);
   const locRep = await exportJson(env);
   const ai = locRep?.data.network.ai || [];
   const has = (k, re) => ai.some(a => a.kind === k && re.test(a.name + ' ' + a.evidence.join(' ')));
   check('local engine: Ollama on localhost:11434 named', has('local AI engine', /Ollama/), ai.filter(a => a.kind === 'local AI engine').map(a => a.name + ':' + a.evidence[0]).join('; '));
-  console.log('   debug: page entries =', await loc.page.evaluate(`performance.getEntriesByType('resource').filter(e => /api\\/chat/.test(e.name)).map(e => e.name + ' ct=' + e.contentType + ' size=' + e.decodedBodySize + ' recv=' + Math.round(e.responseEnd - e.responseStart)).join(' ; ')`));
-  console.log('   debug: watch log =', await loc.page.evaluate(`JSON.stringify((window.__doraemiusNet || 'n/a'))`).catch(e => 'isolated-world only'));
-  console.log('   debug: local ai =', JSON.stringify(ai.map(a => [a.kind, a.name, a.evidence[0]])));
+  debug('page entries:', await loc.page.evaluate(`performance.getEntriesByType('resource').filter(e => /api\\/chat/.test(e.name)).map(e => e.name + ' ct=' + e.contentType + ' size=' + e.decodedBodySize + ' recv=' + Math.round(e.responseEnd - e.responseStart)).join(' ; ')`));
+  debug('watch log:', await loc.page.evaluate(`JSON.stringify((window.__doraemiusNet || 'n/a'))`).catch(() => 'isolated-world only'));
+  debug('local ai:', JSON.stringify(ai.map(a => [a.kind, a.name, a.evidence[0]])));
   check('limit holds: Chrome hides the NDJSON content type, so no NDJSON label appears', !has('streamed reply', /NDJSON/), '');
   check('Ollama-style NDJSON on the site\'s own domain (custom-name proxy) detected', has('local AI engine', /another name/) && has('streamed reply', /api\/chat/), ai.filter(a => /another name|NDJSON/.test(a.name)).map(a => a.name + ':' + a.evidence[0]).join('; '));
   check('WebSocket to your computer counted', has('local AI engine', /WebSocket/), '');
@@ -212,8 +214,8 @@ async function testBuild() {
   check('AI info button offered for on-device AI', /AI info/.test(txt), '');
   await click(env.panel, '[data-act="ai-info"]');
   const asked = await waitFor(loc.page, 'window.__asked', 4000);
-  if (!asked) console.log('   debug: buttons =', await loc.page.evaluate(`(() => { const box = document.getElementById('chat'); const br = box.getBoundingClientRect(); return [...document.querySelectorAll('button')].map(b => { const r = b.getBoundingClientRect(); const l = ((b.getAttribute('aria-label') || '') + ' ' + (b.title || '') + ' ' + (b.innerText || '')).trim(); return l + ' rects=' + b.getClientRects().length + ' match=' + /\\b(send|submit)\\b/i.test(l) + ' d=' + Math.round(Math.hypot(r.left - br.right, r.top - br.bottom)) + ' dis=' + b.disabled; }).join(' ; '); })()`));
-  if (!asked) console.log('   debug: ai-info status =', await env.panel.evaluate(`document.getElementById('status').innerText`), '| chat value =', await loc.page.evaluate(`document.getElementById('chat').value.slice(0, 40)`));
+  if (!asked) debug('buttons:', await loc.page.evaluate(`(() => { const box = document.getElementById('chat'); const br = box.getBoundingClientRect(); return [...document.querySelectorAll('button')].map(b => { const r = b.getBoundingClientRect(); const l = ((b.getAttribute('aria-label') || '') + ' ' + (b.title || '') + ' ' + (b.innerText || '')).trim(); return l + ' rects=' + b.getClientRects().length + ' match=' + /\\b(send|submit)\\b/i.test(l) + ' d=' + Math.round(Math.hypot(r.left - br.right, r.top - br.bottom)) + ' dis=' + b.disabled; }).join(' ; '); })()`));
+  if (!asked) debug('ai-info status:', await env.panel.evaluate(`document.getElementById('status').innerText`), '| chat value =', await loc.page.evaluate(`document.getElementById('chat').value.slice(0, 40)`));
   check('AI info types the questions into the page chat and presses Send (not a look-alike button)', asked && /Trainer/.test(asked) && /Censorship/.test(asked) && !(await loc.page.evaluate('window.__wrong || false')), asked ? asked.slice(0, 60) : 'nothing sent');
 
   // 4. Watch AI from page load (opt-in, registers document_start probe, reloads).
@@ -227,10 +229,10 @@ async function testBuild() {
   await sleep(1500);
   const reg = await env.sw.evaluate('chrome.scripting.getRegisteredContentScripts().then(x => x.map(s => s.id))');
   check('Watch AI from page load registers a per-site script', reg.length === 1, reg.join(','));
-  console.log('   debug: probe present in page after reload =', await onl.page.evaluate(`JSON.stringify(window[Symbol.for('doraemius.aiProbe')] && { inst: window[Symbol.for('doraemius.aiProbe')].installed, wasm: window[Symbol.for('doraemius.aiProbe')].wasm })`).catch(e => 'ERR ' + e.message), await onl.page.evaluate('document.title').catch(e => 'ERR ' + e.message));
+  debug('probe present in page after reload:', await onl.page.evaluate(`JSON.stringify(window[Symbol.for('doraemius.aiProbe')] && { inst: window[Symbol.for('doraemius.aiProbe')].installed, wasm: window[Symbol.for('doraemius.aiProbe')].wasm })`).catch(e => 'ERR ' + e.message), await onl.page.evaluate('document.title').catch(e => 'ERR ' + e.message));
   await analyze(env);
   const r1 = await exportJson(env);
-  console.log('   debug: r1 =', r1 ? JSON.stringify({ url: r1.url || r1.data?.url, ai: r1.data.network.ai }) : 'no export', '| status:', await env.panel.evaluate(`document.getElementById('status').innerText`));
+  debug('r1:', r1 ? JSON.stringify({ url: r1.url || r1.data?.url, ai: r1.data.network.ai }) : 'no export', '| status:', await env.panel.evaluate(`document.getElementById('status').innerText`));
   check('Watch AI from page load: runtime loaded at page start is now seen', (r1?.data.network.ai || []).some(a => /llama\.cpp/.test(a.name)), (r1?.data.network.ai || []).map(a => a.name).join('; '));
   await click(env.panel, '#btn-watch-load');
   await sleep(1500);
@@ -244,8 +246,8 @@ async function testBuild() {
   await sh.page.evaluate(`document.getElementById('pop').click()`);
   await sleep(4500);
   const shRep = await exportJson(env);
-  console.log('   debug: shady report url =', shRep && (shRep.url || shRep.data?.url), '| status =', await env.panel.evaluate(`document.getElementById('status').innerText`), '| tabs =', await env.sw.evaluate(`chrome.tabs.query({}).then(t => t.map(x => x.id + (x.active ? '*' : '') + ' ' + x.url.slice(-20) + ' opener=' + x.openerTabId).join(' ; '))`));
-  if (!shRep) console.log('   debug: shady panel:', (await panelText(env)).slice(0, 300).replace(/\n/g, ' | '));
+  debug('shady report url:', shRep && (shRep.url || shRep.data?.url), '| status =', await env.panel.evaluate(`document.getElementById('status').innerText`), '| tabs =', await env.sw.evaluate(`chrome.tabs.query({}).then(t => t.map(x => x.id + (x.active ? '*' : '') + ' ' + x.url.slice(-20) + ' opener=' + x.openerTabId).join(' ; '))`));
+  if (!shRep) debug('shady panel::', (await panelText(env)).slice(0, 300).replace(/\n/g, ' | '));
   const f = (shRep?.data.signals.findings || []).map(x => `${x.severity}:${x.title}`);
   check('signal: title names a different domain', f.some(x => /different domain|names/i.test(x)), f.join('; '));
   check('signal: password form sends to another site / over http', f.some(x => /password/i.test(x)), '');
@@ -309,7 +311,12 @@ try {
   if (ENV) await ENV.cdp.close().catch(() => {});
   stop();
   const pass = results.filter(r => r.ok).length;
-  writeFileSync(join(ROOT, 'e2e', 'results.json'), JSON.stringify({ when: new Date().toISOString(), pass, total: results.length, results }, null, 2));
+  // Provenance: which code, which browser, when. Committed so a reviewer can see what was last verified.
+  let commit = 'unknown';
+  try { commit = (await import('node:child_process')).execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT }).toString().trim(); } catch {}
+  const version = JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8')).version;
+  const chrome = (CFT.match(/chrome\/([^/]+)\//) || [])[1] || CFT;
+  writeFileSync(join(ROOT, 'e2e', 'results.json'), JSON.stringify({ when: new Date().toISOString(), extension: version, commit, chrome, pass, total: results.length, results }, null, 2) + '\n');
   console.log(`\n${pass}/${results.length} passed`);
   process.exit(pass === results.length ? 0 : 1);
 }

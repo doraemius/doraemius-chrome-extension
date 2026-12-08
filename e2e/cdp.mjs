@@ -1,15 +1,28 @@
 // Minimal Chrome DevTools Protocol client over Node's built-in WebSocket (no dependencies).
 import { spawn } from 'node:child_process';
 import net from 'node:net';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-export const CFT = process.env.CFT || `${process.env.HOME}/.cache/puppeteer/chrome/mac_arm-156.0.8078.47/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`;
+// Chrome for Testing binary: $CFT, else the newest one installed by `npx @puppeteer/browsers install chrome@stable`
+// (regular Chrome builds no longer honour --load-extension; Chrome for Testing does).
+export const CFT = process.env.CFT || findCft();
+function findCft() {
+  const base = join(process.env.HOME || '', '.cache', 'puppeteer', 'chrome');
+  const dirs = existsSync(base) ? readdirSync(base).sort().reverse() : [];
+  for (const d of dirs) for (const rel of [
+    'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+    'chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+    'chrome-linux64/chrome',
+  ]) if (existsSync(join(base, d, rel))) return join(base, d, rel);
+  throw new Error('Chrome for Testing not found: run `npx @puppeteer/browsers install chrome@stable` or set CFT');
+}
 
+/** @param {{extDir: string, args?: string[], headless?: boolean, port?: number}} opts */
 export async function launch({ extDir, args = [], headless = true, port }) {
   // Pick a free port, so we never attach to a browser left over from an earlier run.
-  if (!port) port = await new Promise(res => { const srv = net.createServer().listen(0, '127.0.0.1', () => { const p = srv.address().port; srv.close(() => res(p)); }); });
+  if (!port) port = await new Promise(res => { const srv = net.createServer().listen(0, '127.0.0.1', () => { const p = /** @type {import('node:net').AddressInfo} */ (srv.address()).port; srv.close(() => res(p)); }); });
   const profile = mkdtempSync(join(tmpdir(), 'dor-e2e-'));
   const proc = spawn(CFT, [
     `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, '--no-first-run', '--no-default-browser-check',
@@ -40,7 +53,7 @@ export async function launch({ extDir, args = [], headless = true, port }) {
   const close = async () => {
     try { await send('Browser.close'); } catch {}
     try { ws.close(); } catch {}
-    await new Promise(r => { if (proc.exitCode !== null) return r(); proc.once('exit', r); setTimeout(() => { proc.kill('SIGKILL'); r(); }, 5000); });
+    await new Promise(/** @param {(v?: unknown) => void} r */ r => { if (proc.exitCode !== null) return r(); proc.once('exit', r); setTimeout(() => { proc.kill('SIGKILL'); r(); }, 5000); });
   };
   return { send, on, close, profile, proc };
 }

@@ -1,12 +1,15 @@
 {
-  "when": "2026-12-08T07:44:51.050Z",
+  "when": "2026-12-08T07:57:53.461Z",
+  "extension": "0.6.2",
+  "commit": "d3751e6",
+  "chrome": "mac_arm-156.0.8078.47",
   "pass": 39,
   "total": 39,
   "results": [
     {
       "feature": "side panel opens (real panel, real window)",
       "ok": true,
-      "evidence": "pepccfalfnnmcbaajdgdjoccfijekokf"
+      "evidence": "lbkhologlcbkajfpakkcgilmolhmibok"
     },
     {
       "feature": "Analyze produces a report with scorecard",
@@ -171,7 +174,7 @@
     {
       "feature": "SPA address change: report refreshed for the new address",
       "ok": true,
-      "evidence": "Version 0.6.2 |  | Analyze | Tabs | History | SPA page two |  | www.dailynews-demo.com/spa/page2 · 12/7/2026, 11:44:23 PM |  | Trackers | Signals | 2 | AI | Third parties |  | AI model runni"
+      "evidence": "Version 0.6.2 |  | Analyze | Tabs | History | SPA page two |  | www.dailynews-demo.com/spa/page2 · 12/7/2026, 11:57:25 PM |  | Trackers | Signals | 2 | AI | Third parties |  | AI model runni"
     },
     {
       "feature": "Tabs report finds duplicate tabs",

@@ -68,6 +68,7 @@ export const AI_SITES = [
 ];
 
 // URL paths that look like a model endpoint on any host (incl. the site's own server). Heuristic.
+/** @type {[RegExp, string][]} */
 const AI_PATHS = [
   // First-party chat endpoints of AI sites (path shapes; heuristic, not an exhaustive list).
   [/\/chat_conversations\/[^/]+\/(retry_)?completion\b/, 'Claude chat message sent'],
@@ -143,6 +144,7 @@ const MODEL_STORAGE_MB = 200;
 
 // Downloads of model weights / runtimes for AI that runs inside the browser (WebLLM, Transformers.js, ONNX, MediaPipe).
 // Nothing is sent to an AI service, but the page pulls large files and uses your GPU. Heuristic.
+/** @type {[RegExp, string][]} */
 const MODEL_FILES = [
   [/\.(onnx|gguf|safetensors|tflite|task)(\?|$)/i, 'model file'],
   [/params_shard_\d+\.bin|ndarray-cache\.json|mlc-chat-config\.json|tokenizer\.json/i, 'model weights (WebLLM / MLC)'],

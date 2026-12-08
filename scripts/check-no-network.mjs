@@ -4,6 +4,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, extname } from 'node:path';
 
+/** @type {[RegExp, string][]} */
 const RULES = [
   [/\bfetch\s*\(/, 'fetch()'],
   [/\bXMLHttpRequest\b/, 'XMLHttpRequest'],
@@ -24,6 +25,7 @@ const RULES = [
   [/chrome\.(identity|webRequest|cookies|history)\b/, 'sensitive chrome API'],
 ];
 // Checked even on lines marked allow: actually opening a connection is never allowed.
+/** @type {[RegExp, string][]} */
 const STRICT = [
   [/\bnew\s+(window\.)?(WebSocket|EventSource|RTCPeerConnection|XMLHttpRequest)\b/, 'opens a network connection'],
   [/\.(send|connect)\s*\(\s*['"`]?wss?:/, 'socket send'],

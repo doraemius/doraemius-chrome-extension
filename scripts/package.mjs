@@ -9,5 +9,5 @@ execFileSync('node', ['scripts/check-manifest.mjs'], { stdio: 'inherit' });
 mkdirSync('dist', { recursive: true });
 const out = `dist/doraemius-${version}.zip`;
 rmSync(out, { force: true });
-execFileSync('zip', ['-r', '-X', out, 'manifest.json', 'src', 'LICENSE', '-x', '*.DS_Store'], { stdio: 'inherit' });
+execFileSync('zip', ['-r', '-X', out, 'manifest.json', 'src', 'LICENSE', '-x', '*.DS_Store', '-x', 'src/types.d.ts'], { stdio: 'inherit' });
 console.log(`packaged ${out}`);

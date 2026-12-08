@@ -55,7 +55,7 @@ async function copy(text, what) {
 }
 
 async function saveRecent(report) {
-  const { [RECENT_KEY]: list = [] } = await chrome.storage.local.get(RECENT_KEY);
+  const list = /** @type {any[]} */ ((await chrome.storage.local.get(RECENT_KEY))[RECENT_KEY] || []);
   list.unshift(report);
   let trimmed = list.slice(0, RECENT_MAX);
   // Drop oldest entries if storage is full.
@@ -200,7 +200,7 @@ async function loadActiveSnapshot() {
   const tab = await activeTab();
   if (!tab || tab.id == null) return false;
   const key = `snap:${tab.id}`;
-  const { [key]: snap } = await chrome.storage.session.get(key);
+  const snap = /** @type {any} */ ((await chrome.storage.session.get(key))[key]);
   if (!snap || snap.url !== tab.url) return false;
   showSnapshot(tab.id, snap);
   return true;
@@ -253,7 +253,7 @@ async function runTabReport() {
 }
 
 async function showRecent() {
-  const { [RECENT_KEY]: list = [] } = await chrome.storage.local.get(RECENT_KEY);
+  const list = /** @type {any[]} */ ((await chrome.storage.local.get(RECENT_KEY))[RECENT_KEY] || []);
   current = null;
   out.innerHTML = list.length
     ? `<h1>History</h1><ul class="recent">${list.map((r, i) => `<li><a href="#" data-act="open-recent" data-i="${i}">${escapeHtml(r.title)}</a><br><small class="muted">${escapeHtml(new Date(r.generatedAt).toLocaleString())} · ${escapeHtml(r.kind)}</small></li>`).join('')}</ul><button data-act="clear-recent">Delete all saved reports</button>`
@@ -262,7 +262,7 @@ async function showRecent() {
 }
 
 out.addEventListener('click', async ev => {
-  const el = ev.target.closest('[data-act]');
+  const el = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (ev.target).closest('[data-act]'));
   if (!el) return;
   ev.preventDefault();
   const act = el.dataset.act;
@@ -284,7 +284,7 @@ out.addEventListener('click', async ev => {
       download(`${slug(r.title)}.doraemius.json`, JSON.stringify(r, null, 2), 'application/json');
       setStatus('Report exported as JSON.');
     } else if (act === 'goto') {
-      const sec = document.getElementById('sec-' + el.dataset.sec);
+      const sec = /** @type {HTMLDetailsElement | null} */ (document.getElementById('sec-' + el.dataset.sec));
       if (sec) { sec.open = true; sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     } else if (act === 'ai-info') {
       const kinds = (r.data.network.aiKinds || []).map(k => k.kind);
@@ -322,7 +322,7 @@ out.addEventListener('click', async ev => {
       }
       setStatus(`Grouped ${g.tabs.length} tabs.`);
     } else if (act === 'open-recent') {
-      const { [RECENT_KEY]: list = [] } = await chrome.storage.local.get(RECENT_KEY);
+      const list = /** @type {any[]} */ ((await chrome.storage.local.get(RECENT_KEY))[RECENT_KEY] || []);
       currentSnap = null;
       show(list[+el.dataset.i]);
       setStatus('Saved report (copy-as-Markdown needs a fresh page report).');
@@ -338,7 +338,7 @@ out.addEventListener('click', async ev => {
 // Opt-in: register the AI probe at document_start for this site, so activity that starts with the page
 // (engines created at load, workers, WebAssembly, GPU) is counted. Needs the site's permission; undoable.
 document.addEventListener('click', ev => {
-  const btn = ev.target.closest('#btn-watch-load');
+  const btn = /** @type {HTMLElement} */ (ev.target).closest('#btn-watch-load');
   if (!btn || !currentSnap) return;
   ev.preventDefault(); ev.stopPropagation();
   let origin; try { origin = new URL(currentSnap.url).origin; } catch { return; }

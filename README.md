@@ -36,8 +36,8 @@ Structured, AI-style reports about the page you're on and the tabs you have open
 
 ## Privacy guarantees
 - `npm run check` fails on any network API (`fetch`, XHR, opening a WebSocket/EventSource/WebRTC connection,
-  `sendBeacon`, remote scripts/CSS/images, `eval`) in `src/`, on permissions beyond the v1 set, and on any npm
-  dependency. It runs locally before each commit; there is no CI yet.
+  `sendBeacon`, remote scripts/CSS/images, `eval`) in `src/`, on permissions beyond the v1 set, and on any runtime npm
+  dependency (development tools only). It runs in CI on every pull request.
 - Extension CSP: `connect-src 'none'`.
 - Permissions:
   - required: `activeTab`, `scripting`, `storage`, `sidePanel`
@@ -46,11 +46,17 @@ Structured, AI-style reports about the page you're on and the tabs you have open
 
 ## Develop
 ```sh
-npm test          # unit tests (node --test), zero dependencies
-npm run check     # no-network + manifest/permission guard
-npm run package   # dist/doraemius-<version>.zip for the Chrome Web Store
+npm ci                 # development tools only; the extension itself has no dependencies
+npm run verify         # lint + type-check + privacy guards + unit tests with coverage gate
+npm run e2e:install    # once: download Chrome for Testing
+npm run e2e            # real extension, real side panel, local test sites (about 2 minutes)
+npm run package        # dist/doraemius-<version>.zip for the Chrome Web Store
 ```
 Load for testing: `chrome://extensions` → Developer mode → **Load unpacked** → this folder.
+
+Docs: [Architecture](docs/ARCHITECTURE.md) · [Promises](docs/PROMISES.md) · [Testing](docs/TESTING.md) ·
+[Evidence log](docs/EVIDENCE.md) · [Security TODO](docs/TODO-security.md) · [Contributing](CONTRIBUTING.md) ·
+[Agents](AGENTS.md) · [Donate](DONATE.md)
 
 ## Licence
 Apache-2.0. The tracker list in `src/lib/trackers.js` is written for this project.

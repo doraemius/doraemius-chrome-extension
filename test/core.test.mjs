@@ -570,9 +570,8 @@ test('wllama-style OPFS model storage detected by folder name', () => {
 
 // --- obfuscated AI: one planted case per hiding technique ---
 test('guard: opening a socket is caught even on an allow-marked line', async () => {
-  const { scan } = await import('../scripts/check-no-network.mjs');
-  const { mkdtempSync, writeFileSync } = await import('node:fs');
-  const d = mkdtempSync('/tmp/dnw-'); writeFileSync(`${d}/x.js`, "const s = new WebSocket('wss://x'); // no-network-check: allow\n");
+  const fs = await import('node:fs');
+  const d = fs.mkdtempSync('/tmp/dnw-'); fs.writeFileSync(`${d}/x.js`, "const s = new WebSocket('wss://x'); // no-network-check: allow\n");
   assert.ok(scan(d).some(h => /opens a network connection/.test(h)));
 });
 
@@ -609,12 +608,10 @@ test('obfuscation: worker + wasm + shaders + cache pre-seeding read from probe/s
 });
 
 test('AI info button only for on-device AI (never for remote AI, where the question would leave the device)', () => {
-  const mk = network => renderReport({ ...buildPageReport({ url: 'https://x.example/', title: 'X', text: EN, blocks: [], headings: [], tables: [], links: [], scripts: [], resources: [], requests: [] }), }, { interactive: true });
   const local = buildPageReport({ url: 'https://chat.webllm.ai/', title: 'W', text: EN, blocks: [], headings: [], tables: [], links: [], scripts: [], resources: [], requests: [], cacheNames: ['webllm/model'] });
   assert.ok(renderReport(local, { interactive: true }).includes('data-act="ai-info"'));
   const remote = buildPageReport({ url: 'https://shop.example/', title: 'S', text: EN, blocks: [], headings: [], tables: [], links: [], scripts: [], resources: [], requests: [R('https://api.openai.com/v1/chat/completions', 'fetch')] });
   assert.ok(!renderReport(remote, { interactive: true }).includes('data-act="ai-info"'));
-  assert.ok(mk);
 });
 
 test('AI interview prompt covers the requested topics', async () => {

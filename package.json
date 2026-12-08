@@ -7,8 +7,24 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/lib/** --test-coverage-lines=95 --test-coverage-branches=80 --test-coverage-functions=90 test/",
+    "lint": "eslint .",
+    "typecheck": "tsc -p .",
     "check": "node scripts/check-no-network.mjs src && node scripts/check-manifest.mjs && node scripts/build-probe.mjs --check",
-    "package": "node scripts/package.mjs",
-    "e2e": "node e2e/run.mjs"
+    "verify": "npm run lint && npm run typecheck && npm run check && npm run coverage",
+    "e2e": "node e2e/run.mjs",
+    "e2e:install": "npx @puppeteer/browsers install chrome@stable",
+    "package": "node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.11",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

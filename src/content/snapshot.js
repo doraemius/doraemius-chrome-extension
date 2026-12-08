@@ -12,7 +12,7 @@ export async function takeSnapshot() {
   };
 
   // Main content root: <article>/<main> if substantial, else body.
-  const candidates = [...document.querySelectorAll('article, main, [role="main"]')]
+  const candidates = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('article, main, [role="main"]')])
     .filter(visible)
     .sort((a, b) => (b.innerText || '').length - (a.innerText || '').length);
   const bodyLen = (document.body && document.body.innerText || '').length;
@@ -22,7 +22,7 @@ export async function takeSnapshot() {
   const SKIP = 'nav, header, footer, aside, script, style, noscript, svg, form, [aria-hidden="true"]';
   const blocks = [];
   if (root) {
-    root.querySelectorAll('h1, h2, h3, h4, h5, h6, p, li, blockquote, pre, td, dd, figcaption').forEach(el => {
+    root.querySelectorAll('h1, h2, h3, h4, h5, h6, p, li, blockquote, pre, td, dd, figcaption').forEach(/** @param {HTMLElement} el */ el => {
       if (el.closest(SKIP) && el.closest(SKIP) !== root) return;
       if (!visible(el)) return;
       // Avoid double-counting nested blocks (e.g. <p> inside <li>).
@@ -35,7 +35,7 @@ export async function takeSnapshot() {
   if (text.length < 200 && root) text = clean(root.innerText); // fallback for div-only pages
   text = text.slice(0, MAX_TEXT);
 
-  const headings = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')]
+  const headings = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('h1, h2, h3, h4, h5, h6')])
     .filter(visible)
     .map((h, i) => {
       if (!h.id) h.dataset.doraemiusAnchor = String(i);
@@ -52,7 +52,7 @@ export async function takeSnapshot() {
     return { caption, rows };
   }).filter(t => t.rows.length >= 2 && Math.max(...t.rows.map(r => r.length)) >= 2);
 
-  const links = [...document.querySelectorAll('a[href]')].slice(0, 5000).map(a => ({
+  const links = /** @type {HTMLAnchorElement[]} */ ([...document.querySelectorAll('a[href]')]).slice(0, 5000).map(a => ({
     href: a.href,
     text: clean(a.innerText).slice(0, 120),
   })).filter(l => /^https?:/.test(l.href));
@@ -72,11 +72,11 @@ export async function takeSnapshot() {
   }));
   const markers = [...document.querySelectorAll('[class*="popunder" i], [id*="popunder" i], [class*="pop-under" i], [id*="pop-under" i]')]
     .slice(0, 20).map(el => (el.id ? '#' + el.id : '') + (typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 3).join('.') : ''));
-  const blankLinks = [...document.querySelectorAll('a[target="_blank"]')];
+  const blankLinks = /** @type {HTMLAnchorElement[]} */ ([...document.querySelectorAll('a[target="_blank"]')]);
   const blank = { total: blankLinks.length, noOpener: blankLinks.filter(a => !/noopener|noreferrer/i.test(a.rel)).length };
-  const metaRefresh = [...document.querySelectorAll('meta[http-equiv]')]
+  const metaRefresh = /** @type {HTMLMetaElement[]} */ ([...document.querySelectorAll('meta[http-equiv]')])
     .filter(m => /refresh/i.test(m.httpEquiv)).map(m => (m.content || '').slice(0, 200));
-  const entries = performance.getEntriesByType('resource');
+  const entries = /** @type {PerformanceResourceTiming[]} */ (performance.getEntriesByType('resource'));
   const resources = entries.slice(0, 3000).map(r => r.name);
   const requests = entries.slice(0, 3000).map(r => ({
     url: r.name.slice(0, 500),
@@ -87,10 +87,10 @@ export async function takeSnapshot() {
     size: r.decodedBodySize || 0,
     recv: r.responseEnd && r.responseStart ? Math.round(r.responseEnd - r.responseStart) : 0,
   }));
-  const metaCsp = [...document.querySelectorAll('meta[http-equiv]')]
+  const metaCsp = /** @type {HTMLMetaElement[]} */ ([...document.querySelectorAll('meta[http-equiv]')])
     .filter(m => /content-security-policy/i.test(m.httpEquiv))
     .map(m => m.content || '').join('; ');
-  const hints = [...document.querySelectorAll('link[rel~="preconnect"], link[rel~="dns-prefetch"]')]
+  const hints = /** @type {HTMLLinkElement[]} */ ([...document.querySelectorAll('link[rel~="preconnect"], link[rel~="dns-prefetch"]')])
     .map(l => l.href).filter(Boolean).slice(0, 100);
 
   // Cache Storage names (same origin). In-browser AI (WebLLM, Transformers.js) keeps model files here,
@@ -101,7 +101,8 @@ export async function takeSnapshot() {
   } catch { /* storage blocked */ }
 
   // Addresses stored in the browser cache that look like model files (names only; other entries are not kept).
-  let cachedModelUrls = [], cachedEntries = 0;
+  const cachedModelUrls = [];
+  let cachedEntries = 0;
   try {
     const MODEL = /\.(onnx|gguf|safetensors|tflite|task)(\?|$)|params_shard_\d+|ndarray-cache|tensor-cache|mlc-chat-config|tokenizer\.json|\/resolve\/main\//i;
     const scan = (async () => {
@@ -175,7 +176,7 @@ export function collectRequests(since) {
     window[KEY] = log;
     try {
       new PerformanceObserver(list => {
-        for (const r of list.getEntries()) {
+        for (const r of /** @type {PerformanceResourceTiming[]} */ (list.getEntries())) {
           if (log.length >= 5000) break;
           log.push({ url: r.name.slice(0, 500), type: r.initiatorType || 'other', start: Math.round(r.startTime),
             status: typeof r.responseStatus === 'number' ? r.responseStatus : null,
@@ -195,7 +196,7 @@ export function collectRequests(since) {
  */
 export function askPageAi(prompt) {
   const vis = el => { const r = el.getBoundingClientRect(); return r.width > 80 && r.height > 16 && getComputedStyle(el).visibility !== 'hidden'; };
-  const cands = [...document.querySelectorAll('textarea, [contenteditable="true"], [contenteditable=""], input[type="text"], input:not([type])')]
+  const cands = /** @type {(HTMLInputElement | HTMLTextAreaElement)[]} */ ([...document.querySelectorAll('textarea, [contenteditable="true"], [contenteditable=""], input[type="text"], input:not([type])')])
     .filter(el => !el.disabled && !el.readOnly && vis(el))
     .sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom);
   const box = cands[0];
@@ -211,7 +212,7 @@ export function askPageAi(prompt) {
   // Prefer a clearly labelled send button closest to the box; otherwise press Enter.
   const br = box.getBoundingClientRect();
   const label = b => ((b.getAttribute('aria-label') || '') + ' ' + (b.title || '') + ' ' + (b.innerText || '')).trim();
-  const send = [...document.querySelectorAll('button, [role="button"]')]
+  const send = /** @type {HTMLButtonElement[]} */ ([...document.querySelectorAll('button, [role="button"]')])
     .filter(b => !b.disabled && b.getClientRects().length && (/\b(send|submit)\b|发送|送信|傳送/i.test(label(b)) || (b.type === 'submit' && box.form && b.form === box.form)))
     .map(b => { // gap between the two boxes (0 when touching or overlapping)
       const r = b.getBoundingClientRect();

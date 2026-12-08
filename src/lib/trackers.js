@@ -3,6 +3,7 @@
 
 import { redactEmbeddedIp } from './format.js';
 
+/** @type {[name: string, category: string, suffixes: string[], inlineSignatures?: string[]][]} */
 export const TRACKERS = [
   // [name, category, host suffixes, inline signatures]
   ['Google Analytics', 'analytics', ['google-analytics.com', 'analytics.google.com'], ['gtag(', "ga('create'", 'GoogleAnalyticsObject']],
@@ -135,7 +136,7 @@ function matchesSuffix(hp, host, suffix) {
 
 /**
  * @param {{url:string, scripts:{src?:string, inline?:string}[], resources:string[]}} snap
- * @returns {{trackers:{name,category,evidence:string[]}[], thirdPartyHosts:string[], counts:object}}
+ * @returns {{trackers:{name,category,evidence:string[]}[], thirdPartyHosts:string[], counts:{known:number, thirdPartyHosts:number, byCategory:Record<string, number>}}}
  */
 export function analyzeTrackers(snap) {
   const page = hostAndPath(snap.url);

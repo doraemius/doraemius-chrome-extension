@@ -1,0 +1,44 @@
+# Testing
+
+Three layers. Each catches a different kind of defect; none replaces another.
+
+| Layer | Command | Runs | Catches |
+|---|---|---|---|
+| Static | `npm run lint`, `npm run typecheck`, `npm run check` | seconds | wrong API use, undefined names, async message listeners, any network API, extra permission, stale generated probe |
+| Unit | `npm test` / `npm run coverage` | ~1 s, 73 tests | detection rules, scoring, text tools, redaction, guards (each with planted cases) |
+| End to end | `npm run e2e` | ~2 min, 39+ checks | the real extension in Chrome for Testing: real side panel, real clicks, real downloads, clipboard, permissions, worker ↔ panel messages |
+
+`npm run verify` = static + unit with coverage gate (lines 95 %, branches 80 %, functions 90 % of `src/lib`).
+CI (`.github/workflows/ci.yml`) runs `verify`, then `e2e`, on every pull request.
+
+## How the end-to-end harness works
+- `e2e/cdp.mjs`: tiny DevTools-protocol client (Node's built-in WebSocket; no Puppeteer). Picks a free port,
+  closes Chrome properly, 20 s timeout per command so a stuck step fails with its name.
+- `e2e/fixtures.mjs`: local web server used as Chrome's proxy, so fake sites (`www.dailynews-demo.com`,
+  `api.mistral.ai`) resolve to it. Also a fake Ollama on port 11434. Nothing real is contacted.
+  HSTS-preloaded hosts (e.g. `api.openai.com`) cannot be faked over http, so they are not used.
+- `e2e/run.mjs`: two builds.
+  - **test build**: adds `<all_urls>` and `tabs`, because automation cannot click the toolbar icon.
+  - **prod build**: the shipped manifest; checks the panel explains "click the D icon" instead of crashing.
+- Output: PASS/FAIL per feature, and `e2e/results.json` (extension version, commit, Chrome version, every check
+  with its evidence). `E2E_DEBUG=1` prints per-step telemetry.
+
+## Proving the tests can fail (controls)
+- `PLANT=async-listener npm run e2e` rebuilds bug E1 in a throwaway copy: 10 checks must go red (last run: 29/39).
+- Unit tests plant a beacon, an allow-marked WebSocket, and a host permission into the guards.
+- Coverage gate: setting lines to 100 % makes `npm run coverage` exit 1.
+- Negative controls inside e2e: a model loaded before Analyze is **not** seen without "Watch from page load";
+  NDJSON is never labelled (Chrome hides it); remote AI gets no AI info button.
+
+## Adding a test (TDD)
+1. Pure logic → add a failing `test(...)` to `test/core.test.mjs`, then fix.
+2. Browser behaviour → add a fixture page to `e2e/fixtures.mjs` and a `check('feature', ok, evidence)` to
+   `e2e/run.mjs`; run it red first, then fix.
+3. New detection → one planted positive **and** one negative (a page that must stay quiet).
+4. A bug fixed → add its entry to `docs/EVIDENCE.md`.
+
+## Not covered by automation (manual before each store release)
+- Toolbar click and Alt+Shift+D on a real site (Chrome gives automation no way to press them).
+- Chrome's permission prompts for `tabs` and per-site access (the test build pre-grants them).
+- Chrome's built-in AI (absent from Chrome for Testing).
+- Real-world sites (fixtures copy their patterns; spot-check WebLLM, a Hugging Face Space, claude.ai, a news site).

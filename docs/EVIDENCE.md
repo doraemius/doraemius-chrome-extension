@@ -1,0 +1,53 @@
+# Evidence log
+
+Bugs found, controls run, limits measured, approaches rejected. Newest first. Reusable lessons go here
+so nobody has to rediscover them.
+
+## Verification runs
+| Date | Extension | What | Result |
+|---|---|---|---|
+| 2026-12-07 | 0.6.2 | `npm run e2e`, two consecutive runs | 39/39 both; no stray browsers |
+| 2026-12-07 | 0.6.2 | planted control `PLANT=async-listener` | 29/39 (10 red, as expected) |
+| 2026-12-07 | 0.6.2 | `npm run verify` | lint 0, types 0, guards pass, 73 unit tests, coverage 98.8 % lines / 82 % branches |
+| 2026-12-07 | 0.6.2 | coverage gate control (lines=100) | exit 1, as expected |
+
+Latest per-check results: `e2e/results.json`.
+
+## Bugs found by the end-to-end harness (all fixed in 0.6.2)
+- **E1 Async panel listener.** `chrome.runtime.onMessage.addListener(async …)` returns a promise, which Chrome
+  treats as a reply. With a second panel open, it answered the worker's `exec` messages with nothing, so
+  Watch live, outline jumps and AI info stopped. Fix: sync listener calling an async helper. Guard: lint rule
+  + unit test + planted e2e control.
+- **E2 Pop-up replaced the report.** A tab opened by the watched page became active; the panel cleared the
+  report and lost the "new tab opened" finding. Fix: ignore tabs whose `openerTabId` is the watched tab, and
+  only react to navigation of the reported tab.
+- **E3 NDJSON never visible.** Chrome's Resource Timing hides that content type, even same-origin in this
+  test; `event-stream` is visible. Fix: Ollama-style `/api/chat` also matched by slow small streaming.
+- **E4 AI info pressed Enter instead of Send.** Distance measured corner to corner, so a Send button next
+  to a tall chat box looked 506 px away. Fix: gap between the two boxes.
+
+## Bugs found earlier (from live use)
+- Side panel cannot get `activeTab` → page reads moved to the service worker (0.3.x).
+- Panel button failed after navigation → per-site optional host permission inside the click (0.4.1).
+- SPA address change wiped the report → re-read instead (0.4.2).
+- claude.ai labelled "calls Anthropic directly" → AI site's own service mapping (0.4.3).
+- AI info clicked "Mask…" because `/ask/` matched → word-boundary `send|submit` (0.6.1).
+
+## Harness lessons (reusable)
+- Regular Chrome no longer honours `--load-extension`; Chrome for Testing does.
+- Stale Chrome processes on a fixed debug port silently answer the next run → pick a free port, close
+  with `Browser.close`, kill only `dor-e2e-` profiles.
+- Use `--proxy-server` to a local fixture server rather than host-resolver rules.
+- `click()` must open parent `<details>` first; CDP input clicks did not reach page tabs, so page-side
+  actions use an in-page `click()`.
+- Downloads with the same name overwrite quietly → `allowAndName` download behaviour.
+- A JSON file may still be writing when it appears → retry the parse.
+
+## Rejected approaches
+- Puppeteer/Playwright as a dependency: not needed; a 60-line CDP client keeps the repo dependency-free.
+- Asking the remote AI "AI info": would send a question to a third party; violates P1/P7.
+
+## Data provenance
+- Tracker list and signal tuning: HAR captures of ad-heavy, commerce and bank sites (bank captures
+  analysed without cookies or bodies). Analysis notes live outside this repo (maintainer's planning
+  repo, `docs/v0.3-sample-analysis.md`); captures are never committed.
