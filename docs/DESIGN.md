@@ -5,8 +5,9 @@ Each rule came from a user review; the date and reason are in git history and do
 ## Wording
 - Say what was seen, not a verdict: "Talks to an AI engine on your computer (Ollama)", not "malicious".
 - Confidence on every AI finding: **seen** (observed directly), **likely** (strong pattern), **possible** (clue).
-- Buttons are verbs about the page, never about reporting someone: **Analyze**, **Tabs**, **History**
-  (earlier "Report this page / Report my tabs" sounded like reporting to an authority).
+- Buttons are verbs about the page, never about reporting someone: **Analyze**, **History**
+  (earlier "Report this page / Report my tabs" sounded like reporting to an authority). The Tabs button was
+  removed in 0.8.0: the store requires one purpose, and tab management is a different one.
 - When something cannot be done, say what to do instead (click the D icon; open the embedded app directly).
 - Self-reported AI answers are labelled as self-reported and possibly invented.
 

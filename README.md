@@ -45,6 +45,7 @@ no remote code, and asks only for the permissions it needs. Each promise and its
 ## Releases
 | Version | Notes |
 |---|---|
+| 0.8.0 | [Tabs feature removed (one purpose, store rule)](docs/releases/v0.8.0.md) |
 | 0.7.1 | [Store readiness: icons, new name, screenshots; Watch live refresh fixes](docs/releases/v0.7.1.md) |
 | 0.7.0 | [Badge colours, tab switching, PR pipeline, review sign-off](docs/releases/v0.7.0.md) |
 | 0.6.2 | [End-to-end tests and the bugs they found](docs/releases/v0.6.2.md) |

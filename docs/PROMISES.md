@@ -6,7 +6,7 @@ mechanism is a wish; add the mechanism or drop the promise.
 | # | Promise | Enforced by | Planted control |
 |---|---|---|---|
 | P1 | Nothing leaves the browser: no fetch, XHR, beacon, WebSocket, EventSource, WebRTC, remote script/CSS/image | `scripts/check-no-network.mjs` (STRICT rules cannot be waived) + extension CSP `connect-src 'none'` | unit tests plant a beacon and an allow-marked WebSocket; both fail |
-| P2 | No permission beyond `activeTab, scripting, storage, sidePanel`; `tabs` and site access only optional and asked per use | `scripts/check-manifest.mjs` | unit test plants a host permission; fails |
+| P2 | No permission beyond `activeTab, scripting, storage, sidePanel`; site access only optional, one site at a time, asked inside a click (the `tabs` permission was dropped in 0.8.0) | `scripts/check-manifest.mjs` | unit test plants a host permission; fails |
 | P3 | No runtime dependency, no remote code, no `eval` | `check-manifest.mjs`, lint (`no-eval`, `no-new-func`), CSP `script-src 'self'` | unit tests |
 | P4 | No account, no analytics, no data collection | P1 + P3; nothing to send it with | — |
 | P5 | Reports stay local: last 25 in `storage.local`, current page in `storage.session` | code review; privacy policy | e2e History check |

@@ -31,7 +31,7 @@ read or verified by us**: Evtimov et al. 2025, *WASP* (arXiv 2504.18575); Johnso
   large differences.
 - [ ] ⬜ **Instructions in images / ALT / OCR-able text**: ⛔ OCR needs a model; flag only suspicious alt text.
 - [ ] ⬜ **Compositional / split payloads** across frames or tabs: report the same instruction fragments
-  appearing in several frames of one page. Cross-tab: ⛔ unless the user runs the Tabs report.
+  appearing in several frames of one page. Cross-tab: ⛔ (no `tabs` permission since 0.8.0).
 
 ## Layer 3: exfiltration channels (the "lethal trifecta": private data + untrusted content + a way out)
 - [x] 🟡 **Outbound channels**: hosts contacted, Watch live, WebSocket / EventSource / WebRTC counts.
@@ -42,11 +42,11 @@ read or verified by us**: Evtimov et al. 2025, *WASP* (arXiv 2504.18575); Johnso
 - [x] ✅ **Page contacting the local network** (high) / a local AI engine (medium).
 
 ## Layer 4: privilege and identity (confused deputy, excessive agency)
-- [x] ✅ **Our own least privilege**: no host access by default, optional `tabs`, per-site access (P2).
+- [x] ✅ **Our own least privilege**: no host access by default, no `tabs` permission, per-site access (P2).
 - [ ] ⬜ **Over-privileged AI extensions**: list installed extensions with `<all_urls>`, `cookies`,
   `scripting` and AI features. Needs the `management` permission: ⛔ unless offered as a separate opt-in.
 - [ ] ⬜ **Cross-origin authority (SOP erosion)**: warn when an AI agent/extension UI is active on a page while
-  bank / mail / SaaS tabs are open (Tabs report knows the tab list, not the agent's reach).
+  bank / mail / SaaS tabs are open (⛔ without the `tabs` permission, removed in 0.8.0).
 - [ ] ⛔ **Non-human identity / agent attribution**: server-side IAM; nothing to observe in a page.
 
 ## Layer 5: persistence

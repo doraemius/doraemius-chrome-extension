@@ -7,7 +7,7 @@ no server. Every report is computed inside the user's browser.
 
 ```text
  toolbar click / Alt+Shift+D                         side panel (sidepanel.html/.js)
-          │  (Chrome grants activeTab here only)          │ buttons: Analyze · Tabs · History
+          │  (Chrome grants activeTab here only)          │ buttons: Analyze · History
           ▼                                               │ Watch live · Watch from page load
  ┌───────────────────────┐   'exec' messages     ┌───────┴──────────────┐
  │ background.js         │◀──────────────────────│ panel asks the worker │
@@ -16,7 +16,7 @@ no server. Every report is computed inside the user's browser.
  │ keeps snapshot in     │                               │ pure functions
  │ storage.session       │                               ▼
  └─────────┬─────────────┘                    src/lib/*  (report, score, network,
-           │ chrome.scripting.executeScript    signals, trackers, text, tabs, render)
+           │ chrome.scripting.executeScript    signals, trackers, text, render)
            ▼
  page tab: content/snapshot.js (isolated world)  ·  content/ai-probe.js (page's MAIN world)
 ```
@@ -36,14 +36,13 @@ has already analyzed, the panel button asks for that one site's optional host pe
 | `src/content/snapshot.js` | functions **serialized into the page**: `takeSnapshot`, `collectRequests`, `scrollToHeading`, `askPageAi`, `askBuiltInAi` | e2e |
 | `src/content/ai-probe.js` | MAIN-world probe: wraps WebSocket, EventSource, Worker, WebRTC data channels, WebAssembly, WebGPU, built-in AI `create` | e2e |
 | `src/content/ai-probe-auto.js` | **generated** by `scripts/build-probe.mjs`: the probe as a document_start script for "Watch AI from page load" | guard `--check` |
-| `src/lib/report.js` | snapshot → page report; tab list → tab report | unit |
+| `src/lib/report.js` | snapshot → page report | unit |
 | `src/lib/network.js` | AI providers/sites/paths, local engines, model files, `classifyAi` (seen/likely/possible) | unit |
 | `src/lib/signals.js` | suspicious signals (title/domain, password forms, ad redirects, local network…) | unit |
 | `src/lib/trackers.js` | tracker list and matcher, `sameOwner` heuristic | unit |
 | `src/lib/score.js` | traffic-light scorecard | unit |
 | `src/lib/badge.js` | toolbar badge from the scorecard (green ✓ / grey with yellow or red number) | unit + e2e |
 | `src/lib/text.js` | sentences, keywords, extractive summary, readability (English + CJK) | unit |
-| `src/lib/tabs.js` | duplicate/stale tabs, topic clusters | unit |
 | `src/lib/render.js`, `report-css.js`, `format.js` | HTML/Markdown/CSV/JSON output, IP redaction | unit |
 | `scripts/check-no-network.mjs`, `check-manifest.mjs` | privacy guards (see PROMISES) | unit (planted cases) |
 | `e2e/` | Chrome for Testing harness, local fixture sites | itself (planted-defect control) |

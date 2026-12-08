@@ -165,24 +165,10 @@ export function renderPageReport(r, { interactive = false, watching = false } = 
   return parts.join('\n');
 }
 
-function tabLi(t, interactive) {
-  const title = interactive ? `<a href="#" data-act="focus-tab" data-tab="${t.id}" data-win="${t.windowId}">${e(t.title)}</a>` : `<a href="${e(t.url)}">${e(t.title)}</a>`;
-  return `<li>${title}<br><small class="mono muted">${e(t.url)}</small></li>`;
-}
-
-export function renderTabReport(r, { interactive = false } = {}) {
-  const d = r.data;
-  const parts = [`<header class="rep-head"><h1>${e(r.title)}</h1><p class="muted">Generated ${e(fmtDate(r.generatedAt))} · locally by Doraemius</p></header>`];
-  parts.push(kv({ 'Open tabs': d.total, 'Web tabs': d.web, 'Duplicate tabs': d.duplicateExtra, 'Not opened in 7+ days': d.stale.length, 'Topic groups': d.groups.length }));
-  if (interactive) parts.push(`<div class="actions top">${d.duplicateExtra ? `<button data-act="close-dups">Close ${d.duplicateExtra} duplicate tab${d.duplicateExtra === 1 ? '' : 's'}</button>` : ''}<button data-act="export-html">Save HTML</button><button data-act="export-json">Save JSON</button></div>`);
-  parts.push(section('groups', 'Topic groups', d.groups.map((g, gi) => `<div class="group"><p><strong>${e(g.label)}</strong> <span class="muted">(${g.tabs.length})</span>${interactive && g.tabs.length > 1 ? ` <button class="small" data-act="tab-group" data-g="${gi}">Make Chrome tab group</button>` : ''}</p><ul>${g.tabs.map(t => tabLi(t, interactive)).join('')}</ul></div>`).join('')));
-  parts.push(section('dups', `Duplicates (${d.duplicateExtra})`, d.duplicates.length ? d.duplicates.map(g => `<ul class="dup">${g.map(t => tabLi(t, interactive)).join('')}</ul>`).join('') : '<p class="muted">No duplicate tabs.</p>', d.duplicates.length > 0));
-  parts.push(section('stale', `Not opened in 7+ days (${d.stale.length})`, d.stale.length ? `<ul>${d.stale.map(t => tabLi(t, interactive)).join('')}</ul>` : '<p class="muted">None.</p>', false));
-  return parts.join('\n');
-}
-
 export function renderReport(r, opts) {
-  return r.kind === 'tabs' ? renderTabReport(r, opts) : renderPageReport(r, opts);
+  // Tab reports were removed in 0.8.0; old ones may still be in History.
+  if (r.kind === 'tabs') return `<p class="muted">This saved tab report can no longer be shown: the Tabs feature was removed in version 0.8.0.</p>`;
+  return renderPageReport(r, opts);
 }
 
 /** A single self-contained HTML file: inline CSS, no scripts, no external resources. */

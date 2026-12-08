@@ -1,7 +1,6 @@
 // Builds report objects (plain data) from a page snapshot or tab list.
 import { keywords, summarize, readability, entities, stripRefs } from './text.js';
 import { analyzeTrackers, siteOf } from './trackers.js';
-import { tabReport } from './tabs.js';
 import { analyzeNetwork } from './network.js';
 import { analyzeSignals } from './signals.js';
 import { redactEmbeddedIp } from './format.js';
@@ -56,23 +55,3 @@ export function buildPageReport(snap) {
   };
 }
 
-export function buildTabReport(tabs, now = Date.now()) {
-  const r = tabReport(tabs, now);
-  const slim = t => ({ id: t.id, windowId: t.windowId, title: t.title || t.url, url: t.url, lastAccessed: t.lastAccessed || 0 });
-  return {
-    version: REPORT_VERSION,
-    kind: 'tabs',
-    title: `Tab report — ${r.web} web tabs`,
-    url: '',
-    generatedAt: new Date(now).toISOString(),
-    warnings: [],
-    data: {
-      total: r.total,
-      web: r.web,
-      duplicateExtra: r.duplicateExtra,
-      duplicates: r.duplicates.map(g => g.map(slim)),
-      stale: r.stale.map(slim),
-      groups: r.groups.map(g => ({ label: g.label, hosts: g.hosts, tabs: g.tabs.map(slim) })),
-    },
-  };
-}

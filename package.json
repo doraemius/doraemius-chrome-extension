@@ -1,6 +1,6 @@
 {
   "name": "doraemius-chrome-extension",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "private": true,
   "description": "See who tracks you, which AI a page runs (remote, in-browser, on your computer) and scam warning signs. Nothing leaves your browser.",
   "license": "Apache-2.0",

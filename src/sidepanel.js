@@ -1,5 +1,5 @@
 import { AI_INTERVIEW_PROMPT } from './lib/ai-interview.js';
-import { buildPageReport, buildTabReport } from './lib/report.js';
+import { buildPageReport } from './lib/report.js';
 import { renderReport, exportHtml, networkBlock, networkTitle, pageActions, signalsBlock, signalsTitle, scoreBlock } from './lib/render.js';
 import { analyzeSignals, popupFinding } from './lib/signals.js';
 import { analyzeNetwork, mergeRequests } from './lib/network.js';
@@ -253,18 +253,6 @@ async function onPanelMessage(msg) {
   }
 }
 
-async function runTabReport() {
-  const granted = await chrome.permissions.request({ permissions: ['tabs'] });
-  if (!granted) return setStatus('Tab report needs permission to read tab titles and addresses. Nothing is sent anywhere.', true);
-  stopWatch();
-  setStatus('Grouping your tabs…');
-  const tabs = await chrome.tabs.query({});
-  const report = buildTabReport(tabs);
-  currentSnap = null;
-  show(report);
-  setStatus(`Tab report ready · ${report.data.web} web tabs in ${report.data.groups.length} groups.`);
-  saveRecent(report);
-}
 
 async function showRecent() {
   const list = /** @type {any[]} */ ((await chrome.storage.local.get(RECENT_KEY))[RECENT_KEY] || []);
@@ -318,23 +306,6 @@ out.addEventListener('click', async ev => {
       if (currentTabId != null) {
         await workerExec('jump', currentTabId, [+el.dataset.index, el.dataset.id]);
       }
-    } else if (act === 'focus-tab') {
-      await chrome.tabs.update(+el.dataset.tab, { active: true });
-      await chrome.windows.update(+el.dataset.win, { focused: true });
-    } else if (act === 'close-dups') {
-      const ids = r.data.duplicates.flatMap(g => g.slice(1).map(t => t.id));
-      await chrome.tabs.remove(ids);
-      setStatus(`Closed ${ids.length} duplicate tab${ids.length === 1 ? '' : 's'}.`);
-      await runTabReport();
-    } else if (act === 'tab-group') {
-      const g = r.data.groups[+el.dataset.g];
-      const byWin = new Map();
-      for (const t of g.tabs) { if (!byWin.has(t.windowId)) byWin.set(t.windowId, []); byWin.get(t.windowId).push(t.id); }
-      for (const ids of byWin.values()) {
-        const groupId = await chrome.tabs.group({ tabIds: ids });
-        if (chrome.tabGroups) await chrome.tabGroups.update(groupId, { title: g.label.slice(0, 40) }).catch(() => {});
-      }
-      setStatus(`Grouped ${g.tabs.length} tabs.`);
     } else if (act === 'open-recent') {
       const list = /** @type {any[]} */ ((await chrome.storage.local.get(RECENT_KEY))[RECENT_KEY] || []);
       currentSnap = null;
@@ -373,7 +344,6 @@ document.addEventListener('click', ev => {
 }, true);
 
 $('btn-page').addEventListener('click', runPageReport);
-$('btn-tabs').addEventListener('click', runTabReport);
 $('btn-recent').addEventListener('click', showRecent);
 
 // When the user switches tabs, the old report no longer matches the page.

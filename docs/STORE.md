@@ -33,8 +33,8 @@ Google requires one narrow purpose. Proposed statement:
 > *Shows what the current web page does: which companies track you, what AI it runs, and scam warning signs.*
 
 - ✅ Page report, trackers, AI detection, signals, exports all serve that purpose.
-- 🟡 **Tabs** (duplicates, stale tabs, topic groups) is a different purpose. Options: remove it, move it to a
-  separate extension, or present it only as "check all open tabs" and accept the review risk. **Maintainer decision.**
+- ✅ **Tabs** (duplicates, stale tabs, topic groups) was a different purpose: removed in 0.8.0 (maintainer decision
+  2026-12-08), together with the `tabs` permission.
 
 ## Privacy tab (dashboard fields)
 | Field | Answer to give |
@@ -44,7 +44,6 @@ Google requires one narrow purpose. Proposed statement:
 | `scripting` | Run the page check inside that page (read text, tables, request log); nothing is changed. |
 | `storage` | Keep the current report and the last 25 reports on this device. |
 | `sidePanel` | Show the report beside the page. |
-| optional `tabs` | Tabs report: titles and addresses of open tabs, processed on this device. Asked when used. |
 | optional host access (`https://*/*`, `http://*/*`) | Re-check a page after it changes, and the opt-in "Watch AI from page load", for **one site at a time**, asked inside the click. Expect a longer review for this. |
 | Remote code | **No, I am not using remote code.** |
 | Data collected | **None.** Certify Limited Use compliance. |

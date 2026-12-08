@@ -6,7 +6,7 @@ Thanks for helping. The short version: **test first, keep the promises, keep it 
 1. Open or pick an issue. For a detection change, say which site shows the problem (public pages only).
 2. Branch from `main`.
 3. **Red:** add a test that fails because of the bug or the missing feature.
-   - Pure logic (scoring, detection rules, text, tabs): `test/core.test.mjs`, run `npm test`.
+   - Pure logic (scoring, detection rules, text): `test/core.test.mjs`, run `npm test`.
    - Anything in the browser (panel, worker, page reading, permissions): `e2e/run.mjs` plus a local
      fixture page in `e2e/fixtures.mjs`, run `npm run e2e`.
 4. **Green:** smallest change that passes.

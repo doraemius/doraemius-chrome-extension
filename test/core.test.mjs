@@ -6,9 +6,8 @@ import { join } from 'node:path';
 
 import { tokenize, keywords, summarize, readability, entities, cjkRatio } from '../src/lib/text.js';
 import { analyzeTrackers, siteOf } from '../src/lib/trackers.js';
-import { tabReport, normalizeUrl } from '../src/lib/tabs.js';
 import { toCsv, tableToMarkdown, snapshotToMarkdown, escapeHtml } from '../src/lib/format.js';
-import { buildPageReport, buildTabReport } from '../src/lib/report.js';
+import { buildPageReport } from '../src/lib/report.js';
 import { renderReport, exportHtml } from '../src/lib/render.js';
 import { REPORT_CSS } from '../src/lib/report-css.js';
 import { scan } from '../scripts/check-no-network.mjs';
@@ -99,41 +98,9 @@ test('siteOf handles multi-part suffixes', () => {
   assert.equal(siteOf('a.b.example.com'), 'example.com');
 });
 
-// --- tabs -------------------------------------------------------------------
-const T = (id, title, url, daysAgo = 0) => ({ id, windowId: 1, title, url, lastAccessed: Date.UTC(2026, 11, 7) - daysAgo * 86400000 });
 
-test('tabs: duplicates ignore hash and utm params; stale detected; chrome:// ignored', () => {
-  const tabs = [
-    T(1, 'Solar guide', 'https://ex.com/solar?utm_source=x#top'),
-    T(2, 'Solar guide', 'https://ex.com/solar'),
-    T(3, 'Old thing', 'https://old.com/', 30),
-    T(4, 'Settings', 'chrome://settings'),
-  ];
-  const r = tabReport(tabs, Date.UTC(2026, 11, 7));
-  assert.equal(r.duplicateExtra, 1);
-  assert.equal(r.stale.length, 1);
-  assert.equal(r.web, 3);
-  assert.equal(normalizeUrl('https://a.com/x/?b=2&a=1#h'), 'https://a.com/x?a=1&b=2');
-});
 
-test('tabs: topic groups put related tabs together, unrelated apart', () => {
-  const tabs = [
-    T(1, 'Rust borrow checker explained', 'https://blog.a.com/rust-borrow'),
-    T(2, 'Rust borrow checker errors', 'https://forum.b.com/t/1'),
-    T(3, 'Banana bread recipe', 'https://food.c.com/banana'),
-  ];
-  const g = tabReport(tabs).groups;
-  const rust = g.find(x => x.tabs.some(t => t.id === 1));
-  assert.ok(rust.tabs.some(t => t.id === 2));
-  assert.ok(!rust.tabs.some(t => t.id === 3));
-});
 
-test('tabs: 500 tabs cluster under 500 ms', () => {
-  const tabs = Array.from({ length: 500 }, (_, i) => T(i, `Topic ${i % 40} article number ${i} about subject${i % 40}`, `https://site${i % 60}.com/p/${i}`));
-  const t0 = performance.now();
-  tabReport(tabs);
-  assert.ok(performance.now() - t0 < 500);
-});
 
 // --- format / render ------------------------------------------------------
 test('CSV quotes and neutralizes formula injection', () => {
@@ -179,10 +146,6 @@ test('snapshotToMarkdown keeps structure', () => {
   assert.ok(md.includes('### Sec') && md.includes('Para') && md.includes('- item'));
 });
 
-test('tab report renders', () => {
-  const r = buildTabReport([T(1, 'A', 'https://a.com'), T(2, 'A', 'https://a.com')]);
-  assert.ok(renderReport(r, { interactive: true }).includes('Close 1 duplicate tab'));
-});
 
 test('escapeHtml covers quotes', () => {
   assert.equal(escapeHtml(`<a href="x" title='y'>&`), '&lt;a href=&quot;x&quot; title=&#39;y&#39;&gt;&amp;');
@@ -737,4 +700,18 @@ test('review: template placeholders never count as evidence', async () => {
   const r = checkReview(tpl, ['docs/TESTING.md']);
   assert.equal(r.signedOff, false);
   assert.match(checkReview(FOOT([['docs', 'omitted', '<why not needed>']]), ['README.md']).problems.join(), /docs: placeholder/);
+});
+
+// --- Tabs feature removed in 0.8.0 (Chrome Web Store single-purpose rule, docs/STORE.md) ---
+test('no Tabs feature: no tabs permission, no Tabs button; manifest check rejects asking for tabs', async () => {
+  const fs = await import('node:fs');
+  const m = JSON.parse(fs.readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
+  assert.ok(!(m.optional_permissions || []).includes('tabs') && !(m.permissions || []).includes('tabs'));
+  assert.ok(!fs.readFileSync(new URL('../src/sidepanel.html', import.meta.url), 'utf8').includes('btn-tabs'));
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.match(checkManifest({ ...m, optional_permissions: ['tabs'] }, pkg).join(), /optional permission not in budget: tabs/);
+});
+test('old saved tab reports in History render a short note instead of failing', () => {
+  const html = renderReport({ kind: 'tabs', title: 'Tab report', generatedAt: '2026-12-07T00:00:00Z', data: {} }, { interactive: true });
+  assert.match(html, /no longer/);
 });

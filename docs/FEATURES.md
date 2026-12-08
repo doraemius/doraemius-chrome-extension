@@ -1,6 +1,6 @@
 # Features and how each is verified
 
-Version 0.7.1. **e2e** = a check in `e2e/run.mjs` (release record: `e2e/results.json`), **unit** = `test/core.test.mjs`,
+Version 0.8.0. **e2e** = a check in `e2e/run.mjs` (release record: `e2e/results.json`), **unit** = `test/core.test.mjs`,
 **manual** = cannot be automated (see docs/TESTING.md).
 
 ## Starting a report
@@ -64,9 +64,5 @@ Version 0.7.1. **e2e** = a check in `e2e/run.mjs` (release record: `e2e/results.
 | Pop-under markers, new tabs opened while watching, hidden third-party frames, wrapped downloads, meta refresh, mixed content, scripts without SRI, crypto wallet library (info) | unit (+ e2e for new tabs) |
 | No high/medium findings on 17 mainstream site captures | manual (captures, docs/EVIDENCE.md) |
 
-## Tabs (optional `tabs` permission)
-| Feature | Verified by |
-|---|---|
-| Topic groups, duplicates (close in one click), stale tabs | unit + e2e |
-| Make Chrome tab groups | e2e |
-| Permission prompt | manual |
+The **Tabs** report (duplicates, stale tabs, topic groups) was removed in 0.8.0 for the store's single-purpose
+rule (docs/STORE.md). Old tab reports in History show a short note.

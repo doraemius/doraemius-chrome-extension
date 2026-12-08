@@ -19,7 +19,7 @@ CI (`.github/workflows/ci.yml`) runs `verify` + `npm audit` + runtime check, the
   `api.mistral.ai`) resolve to it. Also a fake Ollama on port 11434. Nothing real is contacted.
   HSTS-preloaded hosts (e.g. `api.openai.com`) cannot be faked over http, so they are not used.
 - `e2e/run.mjs`: two builds.
-  - **test build**: adds `<all_urls>` and `tabs`, because automation cannot click the toolbar icon.
+  - **test build**: adds `<all_urls>`, because automation cannot click the toolbar icon.
   - **prod build**: the shipped manifest; checks the panel explains "click the D icon" instead of crashing.
 - Output: PASS/FAIL per feature, and `e2e/out/results.json` (ignored by git; CI artifact). The committed
   `e2e/results.json` is the **release record**, written only with `E2E_RECORD=1` (release.yml attaches it to the GitHub Release).
@@ -42,6 +42,6 @@ CI (`.github/workflows/ci.yml`) runs `verify` + `npm audit` + runtime check, the
 
 ## Not covered by automation (manual before each store release)
 - Toolbar click and Alt+Shift+D on a real site (Chrome gives automation no way to press them).
-- Chrome's permission prompts for `tabs` and per-site access (the test build pre-grants them).
+- Chrome's permission prompt for per-site access (the test build pre-grants it).
 - Chrome's built-in AI (absent from Chrome for Testing).
 - Real-world sites (fixtures copy their patterns; spot-check WebLLM, a Hugging Face Space, claude.ai, a news site).

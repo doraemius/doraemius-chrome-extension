@@ -4,7 +4,7 @@
 // back downloads, clipboard and panel text. All sites are local fixtures (see fixtures.mjs).
 //
 // Two builds:
-//   test build  = this repo + host access to all sites + tabs, so pages can be read without the toolbar
+//   test build  = this repo + host access to all sites, so pages can be read without the toolbar
 //                 click (automation cannot click the toolbar icon). Exercises every feature.
 //   prod build  = the manifest as shipped: checks that without the toolbar click the panel explains
 //                 what to do instead of failing.
@@ -47,7 +47,6 @@ function build(kind) {
   if (kind === 'test') {
     const m = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
     m.host_permissions = ['<all_urls>'];
-    m.permissions = [...new Set([...(m.permissions || []), 'tabs'])];
     writeFileSync(join(dir, 'manifest.json'), JSON.stringify(m, null, 2));
   }
   return dir;
@@ -285,7 +284,7 @@ async function testBuild() {
   const shRep = await exportJson(env);
   const rb = await env.sw.evaluate(`Promise.all([chrome.action.getBadgeText({ tabId: ${sh.tab} }), chrome.action.getBadgeBackgroundColor({ tabId: ${sh.tab} }), chrome.action.getBadgeTextColor({ tabId: ${sh.tab} })]).then(([t, b, f]) => t + ' bg=' + b.join(',') + ' fg=' + f.join(','))`);
   check('badge on a red report: grey badge, number in red', /^(\d+|99\+|!) bg=95,99,104,255 fg=242,139,130,255$/.test(rb), rb);
-  debug('shady report url:', shRep && (shRep.url || shRep.data?.url), '| status =', await env.panel.evaluate(`document.getElementById('status').innerText`), '| tabs =', await env.sw.evaluate(`chrome.tabs.query({}).then(t => t.map(x => x.id + (x.active ? '*' : '') + ' ' + x.url.slice(-20) + ' opener=' + x.openerTabId).join(' ; '))`));
+  debug('shady report url:', shRep && (shRep.url || shRep.data?.url), '| status =', await env.panel.evaluate(`document.getElementById('status').innerText`), '| tabs =', await env.sw.evaluate(`chrome.tabs.query({}).then(t => t.map(x => x.id + (x.active ? '*' : '') + ' ' + (x.url || '?').slice(-20) + ' opener=' + x.openerTabId).join(' ; '))`));
   if (!shRep) debug('shady panel::', (await panelText(env)).slice(0, 300).replace(/\n/g, ' | '));
   const f = (shRep?.data.signals.findings || []).map(x => `${x.severity}:${x.title}`);
   check('signal: title names a different domain', f.some(x => /different domain|names/i.test(x)), f.join('; '));
@@ -306,25 +305,8 @@ async function testBuild() {
   const spaOk = await waitFor(env.panel, `document.querySelector('#out .score') && /spa\\/page2/.test(document.body.innerText)`, 8000);
   check('SPA address change: report refreshed for the new address', !!spaOk, (await panelText(env)).slice(0, 160).replace(/\n/g, ' | '));
 
-  // 7. Tabs: duplicates, close, group.
-  await openTab(env, '/article.html');
-  await click(env.panel, '#btn-tabs');
-  const tabsTxt = await waitFor(env.panel, `/duplicate/i.test(document.body.innerText) ? document.body.innerText : null`, 6000);
-  check('Tabs report finds duplicate tabs', !!tabsTxt, (tabsTxt || '').match(/.{0,30}duplicate.{0,30}/i)?.[0]);
-  const n0 = await env.sw.evaluate(`chrome.tabs.query({ url: '*://*/article.html' }).then(t => t.length)`);
-  await click(env.panel, '[data-act="close-dups"]').catch(() => {});
-  await sleep(1000);
-  const n1 = await env.sw.evaluate(`chrome.tabs.query({ url: '*://*/article.html' }).then(t => t.length)`);
-  check('Close duplicate tabs closes them', n0 >= 2 && n1 === 1, `article tabs ${n0} → ${n1}`);
-  await click(env.panel, '#btn-tabs');
-  await sleep(800);
-  const hasGroupBtn = await env.panel.evaluate(`!!document.querySelector('[data-act="tab-group"]')`);
-  if (hasGroupBtn) {
-    await click(env.panel, '[data-act="tab-group"]');
-    await sleep(1000);
-    const grouped = await env.sw.evaluate(`chrome.tabs.query({}).then(t => t.filter(x => x.groupId > -1).length)`);
-    check('Make Chrome tab group groups tabs', grouped > 0, `grouped tabs=${grouped}`);
-  } else check('Make Chrome tab group button present', false, 'no tab-group button');
+  // 7. Tabs feature removed in 0.8.0: no button in the panel.
+  check('no Tabs button (feature removed for the store single-purpose rule)', !(await env.panel.evaluate(`!!document.getElementById('btn-tabs')`)), '');
 
   // 8. History keeps reports.
   await click(env.panel, '#btn-recent');

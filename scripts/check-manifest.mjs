@@ -4,12 +4,12 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 
 const ALLOWED = new Set(['activeTab', 'scripting', 'storage', 'sidePanel']);
-const ALLOWED_OPTIONAL = new Set(['tabs']);
+const ALLOWED_OPTIONAL = new Set([]); // 'tabs' removed in 0.8.0 (store single-purpose rule)
 
 export function checkManifest(m, pkg) {
   const errs = [];
   for (const p of m.permissions || []) if (!ALLOWED.has(p)) errs.push(`permission not in v1 budget: ${p}`);
-  for (const p of m.optional_permissions || []) if (!ALLOWED_OPTIONAL.has(p)) errs.push(`optional permission not in v1 budget: ${p}`);
+  for (const p of m.optional_permissions || []) if (!ALLOWED_OPTIONAL.has(p)) errs.push(`optional permission not in budget: ${p}`);
   if (m.host_permissions?.length) errs.push(`host_permissions not allowed in v1: ${m.host_permissions.join(', ')}`);
   // Optional host access is requested one site at a time from the panel button (no install-time warning).
   for (const o of m.optional_host_permissions || []) if (!['https://*/*', 'http://*/*'].includes(o)) errs.push(`optional host permission not in v1 budget: ${o}`);
