@@ -1,9 +1,9 @@
 // Service worker. Chrome grants page access (activeTab) to the toolbar-icon click and keyboard shortcut,
 // not to the side panel, so every page read happens here and the panel receives the results.
-import { takeSnapshot, scrollToHeading, collectRequests } from './content/snapshot.js';
+import { takeSnapshot, scrollToHeading, collectRequests, askPageAi, askBuiltInAi } from './content/snapshot.js';
 import { aiProbe } from './content/ai-probe.js';
 
-const FUNCS = { snapshot: takeSnapshot, jump: scrollToHeading, collect: collectRequests, probe: aiProbe };
+const FUNCS = { snapshot: takeSnapshot, jump: scrollToHeading, collect: collectRequests, probe: aiProbe, askPage: askPageAi, askBuiltIn: askBuiltInAi };
 const snapKey = tabId => `snap:${tabId}`;
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -11,7 +11,7 @@ chrome.runtime.onInstalled.addListener(() => {
 });
 
 async function exec(tabId, fn, args = []) {
-  const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: FUNCS[fn], args, ...(fn === 'probe' ? { world: 'MAIN' } : {}) });
+  const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: FUNCS[fn], args, ...(fn === 'probe' || fn === 'askBuiltIn' ? { world: 'MAIN' } : {}) });
   return result;
 }
 

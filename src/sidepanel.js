@@ -1,3 +1,4 @@
+import { AI_INTERVIEW_PROMPT } from './lib/ai-interview.js';
 import { buildPageReport, buildTabReport } from './lib/report.js';
 import { renderReport, exportHtml, networkBlock, signalsBlock, scoreBlock } from './lib/render.js';
 import { analyzeSignals, popupFinding } from './lib/signals.js';
@@ -281,6 +282,18 @@ out.addEventListener('click', async ev => {
     } else if (act === 'goto') {
       const sec = document.getElementById('sec-' + el.dataset.sec);
       if (sec) { sec.open = true; sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    } else if (act === 'ai-info') {
+      const kinds = (r.data.network.aiKinds || []).map(k => k.kind);
+      if (kinds.includes("Your browser's built-in AI") && kinds.length === 1) {
+        setStatus('Asking the browser\'s built-in AI about itself…');
+        const res = await workerExec('askBuiltIn', currentTabId, [AI_INTERVIEW_PROMPT]);
+        const box = document.getElementById('ai-info-out') || Object.assign(document.createElement('div'), { id: 'ai-info-out', className: 'warn' });
+        box.innerHTML = res.ok ? `<strong>Built-in AI says (self-reported, may be wrong):</strong><pre style="white-space:pre-wrap">${escapeHtml(res.text)}</pre>` : escapeHtml(res.why);
+        out.prepend(box); setStatus('');
+      } else {
+        const res = await workerExec('askPage', currentTabId, [AI_INTERVIEW_PROMPT]);
+        setStatus(res.ok ? `Asked the page's on-device AI (via ${res.via}). Read its answer on the page. Answers are self-reported and may be invented.` : res.why, !res.ok);
+      }
     } else if (act === 'watch') {
       if (watchTimer) stopWatch('Stopped watching.'); else startWatch();
     } else if (act === 'jump') {

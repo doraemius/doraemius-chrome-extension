@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Doraemius — Page & Tab Reports",
   "short_name": "Doraemius",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Structured page and tab reports, tables to CSV, Markdown, tracker check. Free, no sign-in, nothing leaves your browser.",
   "minimum_chrome_version": "116",
   "permissions": [

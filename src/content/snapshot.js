@@ -187,3 +187,50 @@ export function collectRequests(since) {
   }
   return { url: location.href, items: window[KEY].slice(since) };
 }
+
+/**
+ * "AI info" for page-run AI: types the question into the page's own chat box and sends it.
+ * Only offered when the AI runs on this device (in-browser model or local engine), so the text stays local.
+ * Self-contained (serialized by Chrome).
+ */
+export function askPageAi(prompt) {
+  const vis = el => { const r = el.getBoundingClientRect(); return r.width > 80 && r.height > 16 && getComputedStyle(el).visibility !== 'hidden'; };
+  const cands = [...document.querySelectorAll('textarea, [contenteditable="true"], [contenteditable=""], input[type="text"], input:not([type])')]
+    .filter(el => !el.disabled && !el.readOnly && vis(el))
+    .sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom);
+  const box = cands[0];
+  if (!box) return { ok: false, why: 'No chat box found on this page.' };
+  box.focus();
+  if (box.isContentEditable) {
+    box.textContent = prompt;
+  } else {
+    const proto = box.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, 'value').set.call(box, prompt);
+  }
+  box.dispatchEvent(new InputEvent('input', { bubbles: true, data: prompt, inputType: 'insertText' }));
+  // Prefer a clearly labelled send button closest to the box; otherwise press Enter.
+  const br = box.getBoundingClientRect();
+  const label = b => ((b.getAttribute('aria-label') || '') + ' ' + (b.title || '') + ' ' + (b.innerText || '')).trim();
+  const send = [...document.querySelectorAll('button, [role="button"]')]
+    .filter(b => !b.disabled && b.getClientRects().length && (/\b(send|submit)\b|发送|送信|傳送/i.test(label(b)) || (b.type === 'submit' && box.form && b.form === box.form)))
+    .map(b => { const r = b.getBoundingClientRect(); return { b, d: Math.hypot(r.left - br.right, r.top - br.bottom) }; })
+    .filter(x => x.d < 400)
+    .sort((x, y) => x.d - y.d)[0]?.b;
+  setTimeout(() => {
+    if (send) send.click();
+    else box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+  }, 150);
+  return { ok: true, via: send ? 'send button' : 'Enter key' };
+}
+
+/** "AI info" for the browser's built-in AI: asks it directly in the page world. Returns the answer text. */
+export async function askBuiltInAi(prompt) {
+  if (typeof LanguageModel === 'undefined') return { ok: false, why: 'The built-in Prompt API is not available in this browser.' };
+  try {
+    if ((await LanguageModel.availability()) === 'unavailable') return { ok: false, why: 'The built-in model is unavailable on this device.' };
+    const s = await LanguageModel.create();
+    const text = await s.prompt(prompt);
+    s.destroy && s.destroy();
+    return { ok: true, text: String(text).slice(0, 6000) };
+  } catch (e) { return { ok: false, why: String(e && e.message || e) }; }
+}

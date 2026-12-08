@@ -39,7 +39,7 @@ h3{font-size:13px;margin:10px 0 4px}
 .warn{background:var(--warn);padding:6px 10px;border-radius:6px;margin:8px 0}.warn p{margin:2px 0}
 .alert{background:var(--alert);padding:6px 10px;border-radius:6px}
 .ok{background:var(--ok);padding:6px 10px;border-radius:6px}
-.actions{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.actions{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.actions.top{flex-wrap:nowrap}.actions.top button{flex:1 1 0;white-space:nowrap;padding:4px 6px}
 .actions.top{margin:8px 0 4px}
 button{font:inherit;font-size:13px;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--chip);color:var(--fg);cursor:pointer}
 button:hover{border-color:var(--accent)}

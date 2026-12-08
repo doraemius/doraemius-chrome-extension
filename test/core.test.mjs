@@ -169,7 +169,8 @@ test('exported HTML is self-contained: no script tags, no remote resources', () 
 
 test('page report warns on empty pages instead of failing', () => {
   const r = buildPageReport({ url: 'https://ex.com', title: '', text: '', blocks: [], headings: [], tables: [], links: [], scripts: [], resources: [] });
-  assert.equal(r.warnings.length, 2);
+  assert.equal(r.warnings.length, 1);
+  assert.ok(!r.warnings.some(w => /headings/.test(w)), 'no-headings note removed (adds no value)');
   assert.doesNotThrow(() => renderReport(r));
 });
 
@@ -605,4 +606,18 @@ test('obfuscation: worker + wasm + shaders + cache pre-seeding read from probe/s
   assert.ok(n.aiKinds.some(k => k.kind === 'AI model running in your browser' && k.confidence === 'likely'));
   const benign = analyzeNetwork({ url: 'https://game.example/', requests: [], aiProbe: { calls: {}, workers: [{ kind: 'Worker', src: 'game.example/physics.js' }], wasm: [{ mb: 2, kinds: [], symbols: 40 }], shaders: { count: 30, nn: {} }, sockets: {}, streams: {}, rtc: 0 } });
   assert.equal(benign.aiKinds.length, 0, 'a game with a worker and wasm is not called AI');
+});
+
+test('AI info button only for on-device AI (never for remote AI, where the question would leave the device)', () => {
+  const mk = network => renderReport({ ...buildPageReport({ url: 'https://x.example/', title: 'X', text: EN, blocks: [], headings: [], tables: [], links: [], scripts: [], resources: [], requests: [] }), }, { interactive: true });
+  const local = buildPageReport({ url: 'https://chat.webllm.ai/', title: 'W', text: EN, blocks: [], headings: [], tables: [], links: [], scripts: [], resources: [], requests: [], cacheNames: ['webllm/model'] });
+  assert.ok(renderReport(local, { interactive: true }).includes('data-act="ai-info"'));
+  const remote = buildPageReport({ url: 'https://shop.example/', title: 'S', text: EN, blocks: [], headings: [], tables: [], links: [], scripts: [], resources: [], requests: [R('https://api.openai.com/v1/chat/completions', 'fetch')] });
+  assert.ok(!renderReport(remote, { interactive: true }).includes('data-act="ai-info"'));
+  assert.ok(mk);
+});
+
+test('AI interview prompt covers the requested topics', async () => {
+  const { AI_INTERVIEW_PROMPT: p } = await import('../src/lib/ai-interview.js');
+  for (const w of ['Trainer', 'country', 'System prompt', 'RAG', 'fine-tuning', 'Censorship']) assert.ok(p.includes(w), w);
 });

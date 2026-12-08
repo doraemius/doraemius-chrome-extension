@@ -32,7 +32,6 @@ export function buildPageReport(snap) {
   const warnings = [];
   const text = stripRefs(snap.text || '');
   if (text.length < 200) warnings.push('Very little readable text was found on this page; the summary and keywords may be empty.');
-  if (!snap.headings?.length) warnings.push('This page has no headings, so there is no outline.');
   const summary = summarize(text);
   return {
     version: REPORT_VERSION,
