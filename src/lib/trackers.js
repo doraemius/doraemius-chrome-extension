@@ -74,6 +74,11 @@ export const TRACKERS = [
   ['Riskified', 'fraud detection / device fingerprinting', ['riskified.com'], []],
   ['Likr / Avivid', 'marketing', ['likr.tw', 'likr.com.tw', 'advividnetwork.com'], []],
   ['Disqus', 'comments widget', ['disqus.com', 'disquscdn.com'], []],
+  ['HUMAN (PerimeterX)', 'bot detection / device fingerprinting', ['px-cloud.net', 'perimeterx.net', 'px-cdn.net'], []],
+  ['Forter', 'fraud detection / device fingerprinting', ['forter.com'], []],
+  ['Dynatrace', 'performance monitoring', ['dynatrace.com'], []],
+  ['SpeedCurve', 'performance monitoring', ['speedcurve.com'], []],
+  ['Ensighten', 'tag manager', ['ensighten.com'], []],
   ['Yandex Metrica', 'analytics', ['mc.yandex.ru', 'mc.yandex.com'], ['ym(']],
   ['Baidu Tongji', 'analytics', ['hm.baidu.com'], ['_hmt']],
 ];
@@ -87,6 +92,18 @@ export function siteOf(host) {
   if (parts.length <= 2) return parts.join('.');
   const last2 = parts.slice(-2).join('.');
   return MULTI_PART_SUFFIXES.has(last2) ? parts.slice(-3).join('.') : last2;
+}
+
+/**
+ * Heuristic: a host is likely run by the same company when its registrable name contains the page's brand
+ * label (or vice versa), e.g. m.media-amazon.com on amazon.com, i5.walmartimages.com on walmart.com.
+ */
+export function sameOwner(host, pageHost) {
+  const a = siteOf(host).split('.')[0].toLowerCase();
+  const b = siteOf(pageHost).split('.')[0].toLowerCase();
+  if (!a || !b) return false;
+  if (a === b) return true;
+  return (b.length >= 5 && a.includes(b)) || (a.length >= 5 && b.includes(a));
 }
 
 function hostAndPath(url) {
@@ -124,7 +141,7 @@ export function analyzeTrackers(snap) {
   for (const url of urls) {
     const p = hostAndPath(url);
     if (!p || !/^https?:/.test(url)) continue;
-    if (siteOf(p.host) !== pageSite) thirdParty.add(p.host);
+    if (siteOf(p.host) !== pageSite && !(page && sameOwner(p.host, page.host))) thirdParty.add(p.host);
     for (const [name, cat, suffixes] of TRACKERS) {
       if (suffixes.some(s => matchesSuffix(p.hp, p.host, s))) add(name, cat, p.host);
     }

@@ -424,3 +424,19 @@ test('signals: WalletConnect noted at info level (seen: chinatimes)', () => {
   assert.ok(f && f.severity === 'info');
   assert.equal(analyzeSignals(base({ requests: [{ url: 'https://notwalletconnect.com.evil.test/x' }] })).findings.filter(x => x.title.startsWith('Crypto')).length, 0);
 });
+
+test('sameOwner: store CDNs count as first party; short/unrelated names do not (seen: commerce captures)', async () => {
+  const { sameOwner } = await import('../src/lib/trackers.js');
+  for (const [h, p] of [['m.media-amazon.com', 'www.amazon.com'], ['i5.walmartimages.com', 'www.walmart.com'], ['c1.neweggimages.com', 'www.newegg.com'],
+    ['shopify-assets.shopifycdn.com', 'www.shopify.com'], ['ensighten.bhphoto.com', 'www.bhphotovideo.com']]) assert.ok(sameOwner(h, p), `${h} on ${p}`);
+  for (const [h, p] of [['pisces.bbystatic.com', 'www.bestbuy.com'], ['cdn.ab.com', 'www.abc.com'], ['google-analytics.com', 'www.amazon.com'], ['px-cloud.net', 'www.walmart.com']]) assert.ok(!sameOwner(h, p), `${h} on ${p}`);
+  const n = analyzeNetwork({ url: 'https://www.walmart.com/', requests: [R('https://i5.walmartimages.com/a.jpg', 'img'), R('https://collector-x.px-cloud.net/api', 'xmlhttprequest', 2)] });
+  assert.equal(n.counts.thirdPartyHosts, 1);
+});
+
+test('trackers: HAR regression (operator commerce captures 2026-12-07) — fingerprinting & monitoring vendors known', () => {
+  const hosts = ['collector-pxu6b0qd2s.px-cloud.net', '07c0aec6173f.cdn4.forter.com', 'bf26528hhp.bf.dynatrace.com', 'beacon.speedcurve.com', 'nexus.ensighten.com'];
+  const r = analyzeTrackers({ url: 'https://shop.example/', scripts: [], resources: hosts.map(h => `https://${h}/x`) });
+  assert.equal(r.counts.known, 5);
+  assert.ok(r.trackers.filter(t => /fingerprinting/.test(t.category)).length === 2);
+});
