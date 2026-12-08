@@ -3,31 +3,45 @@
 Structured, AI-style reports about the page you're on and the tabs you have open.
 **No model, no server, no account, no data collection.** Everything runs in your browser.
 
-## v0.3 features
-- **Page Report** (click the toolbar icon): tables → CSV / Markdown, key sentences (taken word-for-word
-  from the page), keywords, outline with jump links, reading stats (English and CJK), dates/prices/contacts,
-  link stats, and a **Privacy** section listing known trackers on the page (badge shows the count).
-- **Network** (new in v0.2): where the page sent requests (by host, third-party, fetch/XHR/beacon), **direct calls to
-  AI services** (OpenAI, Anthropic, Gemini, Bedrock, Mistral, DeepSeek, … and AI chat widgets), AI SDKs configured for
-  in-browser use, possible API keys in page scripts (masked), declared destinations (meta CSP `connect-src`,
-  preconnect hints), and **Watch live** while the panel is open. Reads the browser's own request log: destinations,
-  never contents. Calls a site's server makes to an AI provider are not visible.
-- **Suspicious signals** (new in v0.3): facts that often go with scams, aggressive ads and clone sites — public page
-  contacting your computer/LAN, title naming a different domain (mirrors), password forms sending elsewhere or over
-  http, pop-under markers, new tabs opened from the page while watching, hidden/unsandboxed third-party frames, ad
-  frames and links through click redirects, wrapped download links, meta-refresh redirects, mixed content, scripts
-  without SRI, `noopener`. Badge shows `!` and turns red on a high-severity signal. Tuned on real captures of
-  aggressive-ad sites; each rule has a planted test and a look-alike that must not fire.
-- **Copy page as Markdown.**
-- **Tab Report** (asks for the optional `tabs` permission): topic groups, duplicates (one click to close),
-  tabs not opened in 7+ days, make a Chrome tab group.
-- **Export** any report as one self-contained HTML file or JSON. Recent reports are kept in local storage only.
+## Features (v0.6)
+- **Analyze** (toolbar icon or Alt+Shift+D): traffic-light scorecard (Trackers · Signals · AI · Third parties),
+  tables → CSV / Markdown, key sentences (word for word from the page), keywords, outline, reading stats
+  (English and CJK), dates/prices/contacts, links, **Privacy** (known trackers; the badge shows the count).
+- **Network**: hosts the page contacted, **Watch live** while the panel is open, declared destinations (meta CSP,
+  preconnect). Reads the browser's request log, never contents.
+- **AI detection**, each with a confidence level (seen / likely / possible):
+  - direct calls to AI providers and AI chat widgets
+  - AI sites' own chat calls
+  - models running in the browser (downloads, cache, database and file storage, WebAssembly runtimes, GPU shaders)
+  - Chrome's built-in AI
+  - local engines (Ollama, LM Studio and others)
+  - clues that AI is hidden (streamed replies through the site's own server, Ollama-style addresses under another
+    name, large unlabelled downloads, workers, WebSockets).
 
-## Privacy guarantees (enforced in CI)
-- `npm run check` fails on any network API (`fetch`, XHR, WebSocket, `sendBeacon`, remote scripts/CSS/images,
-  `eval`) in `src/`, on any permission beyond `activeTab`, `scripting`, `storage`, `sidePanel` (+ optional `tabs`),
-  and on any npm dependency.
+  AI that runs only on the site's servers cannot be seen.
+- **AI info**: for on-device AI only, asks the model about its trainer, system prompt, RAG, customization and
+  censorship. Answers are self-reported.
+- **Suspicious signals**: facts that often go with scams, aggressive ads and clone sites:
+  - a public page contacting your computer or home network
+  - a title naming a different domain
+  - password forms that send to another site or over http
+  - pop-under markers, new tabs opened from the page while watching
+  - hidden third-party frames, click-redirect ad frames and links, wrapped downloads
+  - meta-refresh redirects, mixed content, scripts without SRI
+
+  Checked against captures of 9 shady and 17 mainstream sites: no high or medium findings on the mainstream ones.
+- **Tabs**: topic groups, duplicates (close in one click), stale tabs, Chrome tab groups. Needs the optional
+  `tabs` permission.
+- **Export** as one self-contained HTML file or JSON. History keeps your last 25 reports locally.
+
+## Privacy guarantees
+- `npm run check` fails on any network API (`fetch`, XHR, opening a WebSocket/EventSource/WebRTC connection,
+  `sendBeacon`, remote scripts/CSS/images, `eval`) in `src/`, on permissions beyond the v1 set, and on any npm
+  dependency. It runs locally before each commit; there is no CI yet.
 - Extension CSP: `connect-src 'none'`.
+- Permissions:
+  - required: `activeTab`, `scripting`, `storage`, `sidePanel`
+  - optional: `tabs`, and host access asked for one site at a time
 - Privacy policy: https://doraemius.github.io/doraemius-chrome-extension/privacy
 
 ## Develop
