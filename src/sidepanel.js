@@ -1,4 +1,3 @@
-import { takeSnapshot, scrollToHeading, collectRequests } from './content/snapshot.js';
 import { buildPageReport, buildTabReport } from './lib/report.js';
 import { renderReport, exportHtml, networkBlock, signalsBlock } from './lib/render.js';
 import { analyzeSignals, popupFinding } from './lib/signals.js';
@@ -69,6 +68,19 @@ async function saveRecent(report) {
   }
 }
 
+async function workerExec(fn, tabId, args = []) {
+  const res = await chrome.runtime.sendMessage({ type: 'exec', fn, tabId, args });
+  if (!res || !res.ok) throw new Error(res ? res.error : 'no response from background');
+  return res.result;
+}
+
+const NEED_CLICK = 'To analyze this page, click the D icon in the toolbar (or press Alt+Shift+D). Chrome\'s own pages can\'t be analyzed.';
+
+function explain(msg) {
+  return /Cannot access|cannot be scripted|chrome:\/\/|edge:\/\/|Missing host permission|permission|No tab with id/i.test(msg)
+    ? NEED_CLICK : 'Could not read this page: ' + msg;
+}
+
 function show(report) {
   current = report;
   out.innerHTML = renderReport(report, { interactive: true, watching: !!watchTimer });
@@ -97,7 +109,7 @@ function stopWatch(msg) {
 async function watchTick() {
   if (!current || current.kind !== 'page' || !currentSnap || currentTabId == null) return stopWatch();
   try {
-    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: currentTabId }, func: collectRequests, args: [watchSince] });
+    const result = await workerExec('collect', currentTabId, [watchSince]);
     if (!result || result.url !== currentSnap.url) return stopWatch('Page changed — watching stopped. Run a new report.');
     watchSince += result.items.length;
     if (!result.items.length) return;
@@ -149,32 +161,54 @@ async function activeTab() {
   return tab;
 }
 
+function showSnapshot(tabId, snap) {
+  currentSnap = snap;
+  currentTabId = tabId;
+  const report = buildPageReport(snap);
+  show(report);
+  updateBadge(tabId, report);
+  const n = report.data.privacy.counts.known;
+  const ai = report.data.network.ai.filter(a => a.kind === 'direct AI API call').length;
+  const high = report.data.signals.counts.high;
+  setStatus(`Report ready${n ? ` · ${n} known tracker${n === 1 ? '' : 's'}` : ''}${ai ? ` · ${ai} direct AI service call${ai === 1 ? '' : 's'}` : ''}${high ? ` · ${high} high-risk signal${high === 1 ? '' : 's'}` : ''}.`);
+  saveRecent(report);
+}
+
+/** Show the snapshot the background took for the active tab, if any. */
+async function loadActiveSnapshot() {
+  const tab = await activeTab();
+  if (!tab || tab.id == null) return false;
+  const key = `snap:${tab.id}`;
+  const { [key]: snap } = await chrome.storage.session.get(key);
+  if (!snap || snap.url !== tab.url) return false;
+  showSnapshot(tab.id, snap);
+  return true;
+}
+
+/** "Analyze this page" button: re-read the active tab through the background (works while Chrome's grant lasts). */
 async function runPageReport() {
   stopWatch();
-  setStatus('Reading this page…');
   const tab = await activeTab();
   if (!tab || tab.id == null) return setStatus('No active tab.', true);
+  setStatus('Reading this page…');
   try {
-    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: takeSnapshot });
-    if (!result) throw new Error('empty snapshot');
-    currentSnap = result;
-    currentTabId = tab.id;
-    const report = buildPageReport(result);
-    show(report);
-    updateBadge(tab.id, report);
-    const n = report.data.privacy.counts.known;
-    const ai = report.data.network.ai.filter(a => a.kind === 'direct AI API call').length;
-    setStatus(`Report ready${n ? ` · ${n} known tracker${n === 1 ? '' : 's'}` : ''}${ai ? ` · ${ai} direct AI service call${ai === 1 ? '' : 's'}` : ''}.`);
-    saveRecent(report);
+    await workerExec('snapshot', tab.id);
   } catch (err) {
-    const msg = String(err && err.message || err);
-    if (/Cannot access|cannot be scripted|chrome:\/\/|edge:\/\/|Missing host permission|permission/i.test(msg)) {
-      setStatus('Doraemius can read a page only after you click its toolbar icon on that page (Chrome pages and the Web Store are off-limits).', true);
-    } else {
-      setStatus('Could not read this page: ' + msg, true);
-    }
+    setStatus(explain(String(err && err.message || err)), true);
   }
 }
+
+chrome.runtime.onMessage.addListener(async msg => {
+  if (msg?.type === 'snapshot') {
+    const tab = await activeTab();
+    if (!tab || tab.id !== msg.tabId) return;
+    const { [`snap:${msg.tabId}`]: snap } = await chrome.storage.session.get(`snap:${msg.tabId}`);
+    if (snap) { stopWatch(); showSnapshot(msg.tabId, snap); }
+  } else if (msg?.type === 'snapshot-error') {
+    const tab = await activeTab();
+    if (tab && tab.id === msg.tabId) setStatus(explain(msg.error), true);
+  }
+});
 
 async function runTabReport() {
   const granted = await chrome.permissions.request({ permissions: ['tabs'] });
@@ -193,7 +227,7 @@ async function showRecent() {
   const { [RECENT_KEY]: list = [] } = await chrome.storage.local.get(RECENT_KEY);
   current = null;
   out.innerHTML = list.length
-    ? `<h1>Recent reports</h1><ul class="recent">${list.map((r, i) => `<li><a href="#" data-act="open-recent" data-i="${i}">${escapeHtml(r.title)}</a><br><small class="muted">${escapeHtml(new Date(r.generatedAt).toLocaleString())} · ${escapeHtml(r.kind)}</small></li>`).join('')}</ul><button data-act="clear-recent">Delete all saved reports</button>`
+    ? `<h1>History</h1><ul class="recent">${list.map((r, i) => `<li><a href="#" data-act="open-recent" data-i="${i}">${escapeHtml(r.title)}</a><br><small class="muted">${escapeHtml(new Date(r.generatedAt).toLocaleString())} · ${escapeHtml(r.kind)}</small></li>`).join('')}</ul><button data-act="clear-recent">Delete all saved reports</button>`
     : '<p class="muted">No saved reports yet. Reports are stored only in this browser.</p>';
   setStatus(`${list.length} saved report${list.length === 1 ? '' : 's'} (stored only in this browser).`);
 }
@@ -224,7 +258,7 @@ out.addEventListener('click', async ev => {
       if (watchTimer) stopWatch('Stopped watching.'); else startWatch();
     } else if (act === 'jump') {
       if (currentTabId != null) {
-        await chrome.scripting.executeScript({ target: { tabId: currentTabId }, func: scrollToHeading, args: [+el.dataset.index, el.dataset.id] });
+        await workerExec('jump', currentTabId, [+el.dataset.index, el.dataset.id]);
       }
     } else if (act === 'focus-tab') {
       await chrome.tabs.update(+el.dataset.tab, { active: true });
@@ -264,9 +298,9 @@ $('btn-recent').addEventListener('click', showRecent);
 // When the user switches tabs, the old report no longer matches the page.
 chrome.tabs.onActivated.addListener(() => {
   if (watchTimer) stopWatch();
-  if (current && current.kind === 'page') setStatus('You switched tabs — click the Doraemius icon on this page, then "Report this page".');
+  loadActiveSnapshot().then(ok => { if (!ok && current && current.kind === 'page') setStatus(NEED_CLICK); });
 });
 
-// Opening the panel from the toolbar grants access to this tab: report it right away.
-runPageReport();
+// The background usually has a fresh snapshot by the time the panel opens.
+loadActiveSnapshot().then(ok => { if (!ok) setStatus(NEED_CLICK); });
 
