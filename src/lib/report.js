@@ -4,6 +4,7 @@ import { analyzeTrackers, siteOf } from './trackers.js';
 import { tabReport } from './tabs.js';
 import { analyzeNetwork } from './network.js';
 import { analyzeSignals } from './signals.js';
+import { redactEmbeddedIp } from './format.js';
 
 export const REPORT_VERSION = 3;
 
@@ -19,7 +20,7 @@ export function linkStats(snap) {
     const h = hostOf(l.href);
     if (!h) continue;
     if (siteOf(h) === pageSite) internal++;
-    else { external++; domains.set(h, (domains.get(h) || 0) + 1); }
+    else { external++; const k = redactEmbeddedIp(h); domains.set(k, (domains.get(k) || 0) + 1); }
   }
   const topDomains = [...domains].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 15)
     .map(([host, count]) => ({ host, count }));

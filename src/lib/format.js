@@ -1,5 +1,17 @@
 // CSV, Markdown and HTML escaping helpers.
 
+/**
+ * Redact IP addresses embedded inside longer host names (some CDNs write the visitor's public IP into the host,
+ * e.g. 1-2-3-4_s-...akamaihd.net). Pure IP literals are kept: they are evidence (e.g. local-network probes).
+ */
+export function redactEmbeddedIp(s) {
+  return String(s ?? '').replace(/(^|[^0-9])(\d{1,3})([-_.])(\d{1,3})\3(\d{1,3})\3(\d{1,3})(?=[^0-9]|$)/g, (m, pre, a, sep, b, c, d, off, str) => {
+    const whole = str.replace(/^https?:\/\//, '').split(/[/:]/)[0];
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(whole)) return m; // the host itself is an IP literal
+    return `${pre}[ip]`;
+  });
+}
+
 export function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }

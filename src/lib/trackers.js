@@ -1,6 +1,8 @@
 // Tracker detection for the Privacy section. Report only, never blocks.
 // The list below is written for this project (Apache-2.0); it is curated and incomplete.
 
+import { redactEmbeddedIp } from './format.js';
+
 export const TRACKERS = [
   // [name, category, host suffixes, inline signatures]
   ['Google Analytics', 'analytics', ['google-analytics.com', 'analytics.google.com'], ['gtag(', "ga('create'", 'GoogleAnalyticsObject']],
@@ -79,6 +81,17 @@ export const TRACKERS = [
   ['Dynatrace', 'performance monitoring', ['dynatrace.com'], []],
   ['SpeedCurve', 'performance monitoring', ['speedcurve.com'], []],
   ['Ensighten', 'tag manager', ['ensighten.com'], []],
+  ['Contentsquare / Clicktale', 'session replay', ['contentsquare.net', 'clicktale.net'], []],
+  ['Tealium', 'tag manager', ['tiqcdn.com', 'tealiumiq.com'], ['utag_data']],
+  ['TransUnion (Neustar AdAdvisor)', 'data platform', ['agkn.com'], []],
+  ['Adobe Advertising', 'advertising', ['everesttech.net'], []],
+  ['Optimizely', 'A/B testing', ['optimizely.com'], []],
+  ['Medallia', 'feedback / surveys', ['medallia.com'], []],
+  ['Qualtrics', 'feedback / surveys', ['qualtrics.com'], []],
+  ['Akamai mPulse', 'performance monitoring', ['go-mpulse.net', 'akstat.io'], ['BOOMR']],
+  ['Spotify Ads', 'advertising', ['pixels.spotify.com', 'pdst.fm'], []],
+  ['Zeta Global', 'advertising', ['rezync.com', 'rfihub.com'], []],
+  ['Viant (Adelphic)', 'advertising', ['ipredictive.com'], []],
   ['Yandex Metrica', 'analytics', ['mc.yandex.ru', 'mc.yandex.com'], ['ym(']],
   ['Baidu Tongji', 'analytics', ['hm.baidu.com'], ['_hmt']],
 ];
@@ -134,6 +147,7 @@ export function analyzeTrackers(snap) {
   const add = (name, category, ev) => {
     if (!found.has(name)) found.set(name, { name, category, evidence: [] });
     const f = found.get(name);
+    ev = redactEmbeddedIp(ev);
     if (!f.evidence.includes(ev) && f.evidence.length < 5) f.evidence.push(ev);
   };
 
@@ -155,7 +169,7 @@ export function analyzeTrackers(snap) {
   for (const t of trackers) byCat[t.category] = (byCat[t.category] || 0) + 1;
   return {
     trackers,
-    thirdPartyHosts: [...thirdParty].sort(),
+    thirdPartyHosts: [...new Set([...thirdParty].map(redactEmbeddedIp))].sort(),
     counts: { known: trackers.length, thirdPartyHosts: thirdParty.size, byCategory: byCat },
   };
 }

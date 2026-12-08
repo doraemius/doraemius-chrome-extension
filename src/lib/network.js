@@ -1,6 +1,7 @@
 // Network section: where the page sent requests, direct AI-service calls, declared destinations.
 // Input is the browser's own request log (Resource Timing), so it shows destinations, never contents.
 import { siteOf, sameOwner } from './trackers.js';
+import { redactEmbeddedIp } from './format.js';
 
 export const RESOURCE_BUFFER_DEFAULT = 250;
 const SCRIPTED = new Set(['fetch', 'xmlhttprequest', 'beacon']);
@@ -88,7 +89,7 @@ export function analyzeNetwork(snap) {
   for (const r of reqs) {
     const u = parse(r.url);
     if (!u) continue;
-    const h = u.hostname.toLowerCase();
+    const h = redactEmbeddedIp(u.hostname.toLowerCase());
     if (!hosts.has(h)) hosts.set(h, { host: h, thirdParty: siteOf(h) !== pageSite && !sameOwner(h, page.hostname), total: 0, scripted: 0, types: {} });
     const e = hosts.get(h);
     e.total++;

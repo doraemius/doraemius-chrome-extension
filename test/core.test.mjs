@@ -440,3 +440,27 @@ test('trackers: HAR regression (operator commerce captures 2026-12-07) — finge
   assert.equal(r.counts.known, 5);
   assert.ok(r.trackers.filter(t => /fingerprinting/.test(t.category)).length === 2);
 });
+
+// --- privacy of our own reports (seen: bank captures, CDN host embedding the visitor's public IP) ---
+test('reports never contain an IP embedded in a CDN host name; IP literals are kept as evidence', async () => {
+  const { redactEmbeddedIp } = await import('../src/lib/format.js');
+  const leaky = '203-0-113-55_s-198-51-100-7_ts-1796707335-clienttons-s.akamaihd.net'; // RFC 5737 documentation IPs
+  assert.ok(!/203-0-113-55|198-51-100-7/.test(redactEmbeddedIp(leaky)), redactEmbeddedIp(leaky));
+  assert.equal(redactEmbeddedIp('127.0.0.1'), '127.0.0.1');
+  assert.equal(redactEmbeddedIp('192.168.1.1'), '192.168.1.1');
+  assert.equal(redactEmbeddedIp('cdn3.optimizely.com'), 'cdn3.optimizely.com');
+  assert.equal(redactEmbeddedIp('a27988430061.cdn.optimizely.com'), 'a27988430061.cdn.optimizely.com');
+  const snap = { url: 'https://bank.example/', title: 'Bank', text: EN, blocks: [], headings: [], tables: [], scripts: [], forms: [], iframes: [], markers: [], blank: { total: 0, noOpener: 0 }, metaRefresh: [],
+    links: [{ href: `https://${leaky}/x` }], requests: [R(`https://${leaky}/beacon`, 'beacon')], resources: [`https://${leaky}/beacon`] };
+  const r = buildPageReport(snap);
+  const all = JSON.stringify(r) + exportHtml(r, REPORT_CSS) + renderReport(r, { interactive: true });
+  assert.ok(!all.includes('203-0-113-55'), 'IP leaked into report');
+});
+
+test('trackers: HAR regression (operator bank captures 2026-12-07, host names only) — added vendors known', () => {
+  const hosts = ['c.clicktale.net', 'srm.bf.contentsquare.net', 'tags.tiqcdn.com', 'd.agkn.com', 'cm.everesttech.net', 'cdn3.optimizely.com',
+    'capitalone-resources.digital-cloud.medallia.com', 'siteintercept.qualtrics.com', 'c.go-mpulse.net', 'pixels.spotify.com', 'live.rezync.com', 'js.ipredictive.com'];
+  const r = analyzeTrackers({ url: 'https://bank.example/', scripts: [], resources: hosts.map(h => `https://${h}/`) });
+  assert.equal(r.counts.known, 11, r.trackers.map(t => t.name).join(', '));
+  assert.ok(r.trackers.some(t => t.category === 'session replay'));
+});

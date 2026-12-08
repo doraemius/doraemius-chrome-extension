@@ -1,6 +1,7 @@
 // "Suspicious signals": page facts that often go with scams, malvertising and clone sites.
 // Each finding states the observed fact; none of them proves a site is malicious.
 import { siteOf } from './trackers.js';
+import { redactEmbeddedIp } from './format.js';
 
 const SEV_ORDER = { high: 0, medium: 1, info: 2 };
 
@@ -43,7 +44,7 @@ export function analyzeSignals(snap) {
   const pageSite = page ? siteOf(page.hostname) : '';
   const pageIsPublic = page && !isLocalHost(page.hostname);
   const findings = [];
-  const add = (severity, title, detail, evidence = []) => findings.push({ severity, title, detail, evidence: evidence.slice(0, 8) });
+  const add = (severity, title, detail, evidence = []) => findings.push({ severity, title, detail, evidence: evidence.slice(0, 8).map(redactEmbeddedIp) });
 
   // 1. Public page contacting your own computer or local network.
   if (pageIsPublic) {
