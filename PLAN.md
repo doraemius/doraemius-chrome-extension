@@ -39,7 +39,7 @@ MV3 bans remotely hosted code except via documented APIs incl. User Scripts
 Checked 2026-12-07:
 - **Registration fee:** one-time $5, paid at sign-up, only some countries/regions allowed ([register](https://developer.chrome.com/docs/webstore/register), [2010 announcement](https://blog.chromium.org/2010/08/security-improvements-and-registration.html)). Not confirmed for Dec 2026; the sign-up page shows the current fee. Operator registers the developer account as **Doraemius**.
 - **Review time:** usually a few days, sometimes a few weeks; contact support after 3 weeks pending. Sensitive permissions mean manual review ([review process](https://developer.chrome.com/docs/webstore/review-process)). Apr 2026 backlog notice: some submissions took 3+ weeks ([PSA](https://groups.google.com/a/chromium.org/g/chromium-extensions/c/VJ6DcpEn51Y)). → Phase 3 plan allows 3 weeks; keep v1 to `activeTab`/`storage`/`alarms`/`notifications`/`sidePanel`; privacy-policy URL must be live before submitting.
-- **Trademark:** no "Doraemius" mark found, but DORAEMON has a live US mark (Shogakukan-Shueisha Productions) ([Justia](https://trademarks.justia.com/791/10/doraemon-79110369.html)). A Chinese court invalidated a look-alike character mark ([ANN](https://www.animenewsnetwork.com/news/2018-05-04/chinese-court-declares-trademark-invalid-for-similarity-to-doraemon/.131198)). Risk: Store impersonation/IP complaint. Mitigation: no blue robot-cat look, Tofu/Bubby art only, no "Dora-" visual cues. Not legal advice; a USPTO search is still open.
+- **Trademark (USPTO search, 2026-12-07):** "doraemius" → **no results**. Control "doraemon" → 6 results: five DORAEMON marks dead/cancelled; one live — **DORAEMON GADGET CAT FROM THE FUTURE**, serial 86508894 (classes 016, 018, 020, 025, 028, 030, 041; Shogakukan-Shueisha Productions) ([USPTO search](https://tmsearch.uspto.gov/)). No live mark in class 009/042 (software). A Chinese court invalidated a look-alike character mark ([ANN](https://www.animenewsnetwork.com/news/2018-05-04/chinese-court-declares-trademark-invalid-for-similarity-to-doraemon/.131198)). Remaining risk: a look-alike/IP complaint → no blue robot-cat look, Tofu/Bubby art only. Not legal advice; USPTO only (no JP/EU/CN search).
 (User Scripts API notes kept for a post-v1 revisit.)
 
 ## Feature set (no model)
@@ -115,10 +115,10 @@ the differentiator is the combination + provable zero network.
 - Registered as **Doraemius**, declared **non-trader** (EEA). Switch to trader if the extension ever earns money (paid tier, affiliate links) or Doraemius becomes a business ([trader disclosure](https://developer.chrome.com/docs/webstore/program-policies/trader-disclosure)).
 - 2-Step Verification is required to publish ([2SV policy](https://developer.chrome.com/docs/webstore/program-policies/two-step-verification)).
 - Contact email must be verified and is shown on listings ([set up account](https://developer.chrome.com/docs/webstore/set-up-account)) → use a dedicated Doraemius address, not a personal one.
-- Privacy policy + support page: host on a Doraemius-owned static site (e.g. GitHub Pages), live before first submission.
+- Privacy policy LIVE: https://doraemius.github.io/doraemius-chrome-extension/privacy (Pages from `main` `/docs`).
 - Publisher login: the Doraemius Gmail account (2FA on; address kept out of public docs). Public contact email: a separate contact-only Gmail, so the login address is not on listings.
 - Code + Pages: public repo `github.com/doraemius/doraemius-chrome-extension` (Apache-2.0); privacy policy at `/privacy`, support = GitHub Issues.
 - Agent access: a dedicated Chrome profile signed in as Doraemius + Claude in Chrome allowed on the developer dashboard; reading status only, never submit/publish/delete without operator confirmation; no passwords shared with the agent.
 
 ## Open items
-- USPTO search on "Doraemius" (similarity to DORAEMON flagged above).
+- Closed: USPTO search (see above). Optional: JPO/EUIPO search before any paid tier.
