@@ -46,7 +46,8 @@ Version 0.8.2. **e2e** = a check in `e2e/run.mjs` (release record: `e2e/results.
 | Hosts contacted, declared destinations (meta CSP, preconnect) | unit |
 | **Watch live** while the panel is open | e2e |
 | Direct calls to AI providers; AI chat widgets; AI sites' own chat calls (not "direct") | unit + e2e |
-| About 45 AI sites recognized (chat apps worldwide, model routers, AI gateways) | unit |
+| About 90 AI sites recognized (chat apps worldwide, model routers, AI gateways; also a page on a general site) | unit |
+| Unlisted AI chat: page calls itself AI and shows a chat box | unit + live check |
 | Streamed replies through the site's own server (event-stream, slow small replies) | unit + e2e |
 | Local engines by port (Ollama, LM Studio, Jan, KoboldCpp, llama.cpp/LocalAI, vLLM); Ollama-style paths on any host | unit + e2e |
 | In-browser models: model files, cache, IndexedDB/OPFS names, storage size, large downloads | unit + e2e |

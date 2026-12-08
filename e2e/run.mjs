@@ -305,6 +305,17 @@ async function testBuild() {
   await spa.page.evaluate(`document.getElementById('nav').click()`);
   const spaOk = await waitFor(env.panel, `document.querySelector('#out .score') && /spa\\/page2/.test(document.body.innerText)`, 8000);
   check('SPA address change: report refreshed for the new address', !!spaOk, (await panelText(env)).slice(0, 160).replace(/\n/g, ' | '));
+  // Race (seen on CI): a re-read after an address change must not replace a view the user opened meanwhile.
+  await spa.page.evaluate(`history.pushState({}, '', '/spa/page3')`);
+  await click(env.panel, '#btn-recent');
+  // Wait for the event, not a clock: the background read of /spa/page3 lands in session storage.
+  for (let i = 0; i < 40; i++) {
+    const s = await env.sw.evaluate(`chrome.storage.session.get(null).then(o => Object.values(o).some(v => v && String(v.url || '').endsWith('/spa/page3')))`);
+    if (s) break; await sleep(250);
+  }
+  await sleep(300); // one message hop for the panel to (wrongly) redraw
+  const stillHistory = await env.panel.evaluate(`document.querySelectorAll('.recent li').length`);
+  check('History stays open when a background re-read finishes after the click', stillHistory > 0, `${stillHistory} history rows visible; panel: ${(await panelText(env)).slice(60, 140).replace(/\n/g, ' | ')}`);
 
   // 7. Tabs feature removed in 0.8.0: no button in the panel.
   check('no Tabs button (feature removed for the store single-purpose rule)', !(await env.panel.evaluate(`!!document.getElementById('btn-tabs')`)), '');

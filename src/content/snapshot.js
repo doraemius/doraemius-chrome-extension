@@ -137,6 +137,9 @@ export async function takeSnapshot() {
     dbNames: dbNames.slice(0, 30),
     url: location.href,
     title: document.title,
+    metaDesc: (document.querySelector('meta[name=description],meta[property="og:description"]')?.getAttribute('content') || '').slice(0, 300),
+    placeholders: [...document.querySelectorAll('textarea,[contenteditable="true"],input:not([type]),input[type=text],input[type=search]')]
+      .map(e => e.getAttribute('placeholder') || e.getAttribute('aria-label') || e.getAttribute('data-placeholder') || '').filter(Boolean).slice(0, 8).map(s => s.slice(0, 80)),
     lang: document.documentElement.lang || '',
     capturedAt: new Date().toISOString(),
     text,
