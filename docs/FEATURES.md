@@ -1,6 +1,6 @@
 # Features and how each is verified
 
-Version 0.8.1. **e2e** = a check in `e2e/run.mjs` (release record: `e2e/results.json`), **unit** = `test/core.test.mjs`,
+Version 0.8.2. **e2e** = a check in `e2e/run.mjs` (release record: `e2e/results.json`), **unit** = `test/core.test.mjs`,
 **manual** = cannot be automated (see docs/TESTING.md).
 
 ## Starting a report

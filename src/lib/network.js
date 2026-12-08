@@ -265,7 +265,9 @@ export function analyzeNetwork(snap) {
     const u = parse(url);
     if (!u) continue;
     const h = u.hostname.toLowerCase();
-    for (const [name, pats] of AI_PROVIDERS) if (matchHost(h, pats)) addAi(name, own.has(name) ? "AI site's own service" : 'direct AI API call', h);
+    // The site's own API (same site as the page, e.g. openrouter.ai/api on openrouter.ai) is not a direct call to a third party.
+    const sameSite = pageHost && siteOf(h) === siteOf(pageHost);
+    for (const [name, pats] of AI_PROVIDERS) if (matchHost(h, pats)) addAi(name, own.has(name) || (aiSite && sameSite) ? "AI site's own service" : 'direct AI API call', h);
     for (const [name, pats] of AI_WIDGETS) if (matchHost(h, pats)) addAi(name, 'AI chat widget', h);
   }
   for (const [what, set] of models) for (const ev of set) addAi(what, 'in-browser AI model', ev);

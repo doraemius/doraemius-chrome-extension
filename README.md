@@ -45,6 +45,7 @@ no remote code, and asks only for the permissions it needs. Each promise and its
 ## Releases
 | Version | Notes |
 |---|---|
+| 0.8.2 | [Fixes found on real sites with the packed build](docs/releases/v0.8.2.md) |
 | 0.8.1 | [Review kit; 31 more AI sites recognized](docs/releases/v0.8.1.md) |
 | 0.8.0 | [Tabs feature removed (one purpose, store rule)](docs/releases/v0.8.0.md) |
 | 0.7.1 | [Store readiness: icons, new name, screenshots; Watch live refresh fixes](docs/releases/v0.7.1.md) |

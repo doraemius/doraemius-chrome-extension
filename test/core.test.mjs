@@ -756,3 +756,17 @@ test('review: Dependabot version bumps sign off without a footer; anything wider
   assert.equal(checkReview('Bumps x.', ['package.json'], { author: 'dependabot' }).signedOff, false, 'only the real bot account');
   assert.match(checkReview('Bumps x.', ['package.json'], bot).note, /automated dependency update/);
 });
+
+// --- found on real sites with the packed build (2026-12-08) ---
+test('AI site whose provider API is on its own domain is not "calls X directly" (OpenRouter on openrouter.ai)', () => {
+  const n = analyzeNetwork({ url: 'https://openrouter.ai/', requests: [{ url: 'https://openrouter.ai/api/v1/models', type: 'fetch' }], resources: [] });
+  assert.ok(!n.ai.some(a => a.kind === 'direct AI API call'), JSON.stringify(n.ai));
+  const other = analyzeNetwork({ url: 'https://blog.example/', requests: [{ url: 'https://openrouter.ai/api/v1/chat/completions', type: 'fetch' }], resources: [] });
+  assert.ok(other.ai.some(a => a.kind === 'direct AI API call' && a.name === 'OpenRouter'), 'other sites calling it still count as direct');
+});
+test('a yellow or red scorecard row always has a count, so the badge shows a number (DeepSeek, Qwen)', () => {
+  const d = buildPageReport({ url: 'https://www.deepseek.com/', title: 'DeepSeek', text: EN, blocks: [], headings: [], tables: [], links: [], scripts: [], resources: [], requests: [] }).data;
+  const ai = scorePage(d).cats.find(c => c.label === 'AI');
+  assert.equal(ai.level, 'yellow');
+  assert.ok(ai.count >= 1, `count ${ai.count}`);
+});

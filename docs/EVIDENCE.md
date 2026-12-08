@@ -45,6 +45,11 @@ Per-check results of the last release: `e2e/results.json`; of any run: `e2e/out/
 - **E13** Dependabot PRs (#2–#4) failed the review sign-off: a bot cannot write the footer. Exception for
   `dependabot[bot]` changing only version files.
 
+## Found with the packed store ZIP on real sites (0.8.2)
+- **E14** OpenRouter's own site reported as "calls OpenRouter directly" (site = provider on the same domain).
+- **E15** Yellow AI row with count 0 → badge `!` on DeepSeek, AI missing from Qwen's badge number.
+Method: the kit ZIP with `<all_urls>` added (toolbar click cannot be automated), Analyze in the real side panel.
+
 ## Bugs found earlier (from live use)
 - Side panel cannot get `activeTab` → page reads moved to the service worker (0.3.x).
 - Panel button failed after navigation → per-site optional host permission inside the click (0.4.1).
