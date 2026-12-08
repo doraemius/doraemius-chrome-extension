@@ -9,10 +9,11 @@ import { createHash } from 'node:crypto';
 import { join, basename } from 'node:path';
 import { tmpdir } from 'node:os';
 import { KEY_PATH, keyPathProblem, crxSignedBy, publicKeyDer } from './crx.mjs';
-import { CFT } from '../e2e/cdp.mjs';
 
 /** Sign the unpacked build into a CRX with Chrome, then check it carries our key. Returns the CRX path. */
-function signCrx(unz, version) {
+// Chrome is loaded only when signing: importing it at the top made the unit tests need Chrome (CI verify has none).
+async function signCrx(unz, version) {
+  const { CFT } = await import('../e2e/cdp.mjs');
   const dir = mkdtempSync(join(tmpdir(), 'dor-crx-'));
   const src = join(dir, `doraemius-${version}`);
   execFileSync('cp', ['-R', unz, src]);
@@ -77,7 +78,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (keyProblem) { console.error(keyProblem); process.exit(1); }
   let crx = null;
   if (existsSync(KEY_PATH)) {
-    crx = signCrx(unz, m.version);
+    crx = await signCrx(unz, m.version);
     console.log(`signed CRX (verified CRX uploads): ${basename(crx)}, key ${KEY_PATH}`);
   } else if (process.env.REQUIRE_CRX) {
     console.error(`REQUIRE_CRX: no signing key at ${KEY_PATH} (npm run crx-key)`); process.exit(1);

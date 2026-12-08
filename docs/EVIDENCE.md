@@ -55,6 +55,9 @@ Per-check results of the last release: `e2e/results.json`; of any run: `e2e/out/
 - **E15** Yellow AI row with count 0 → badge `!` on DeepSeek, AI missing from Qwen's badge number.
 - **E16** CI: History replaced by a background page read (race). New e2e check reproduced it 3/3; fixed by view state.
 - **E17** General AI-chat rule (self-description + chat box): +chatbot.app; controls clean (Verge AI, Wikipedia LLM, zendesk.com).
+- **E18** CI `verify` failed: the kit script imported Chrome for Testing at load time, so a unit test needed
+  Chrome (CI's verify job has none; local hooks passed because Chrome is installed here). Reproduced with an
+  empty `HOME` (94/95), fixed by loading Chrome only when signing (95/95). Local hooks cannot replace CI.
 Method: the kit ZIP with `<all_urls>` added (toolbar click cannot be automated), Analyze in the real side panel.
 
 ## Bugs found earlier (from live use)
