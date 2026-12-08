@@ -59,12 +59,46 @@ export const AI_SITES = [
   ['Google Gemini', ['gemini.google.com', 'aistudio.google.com', 'notebooklm.google.com']],
   ['Microsoft Copilot', ['copilot.microsoft.com']],
   ['Perplexity', ['perplexity.ai']],
-  ['DeepSeek', ['chat.deepseek.com']],
+  ['DeepSeek', ['deepseek.com']],
   ['Grok', ['grok.com']],
   ['Mistral Le Chat', ['chat.mistral.ai']],
   ['Meta AI', ['meta.ai']],
   ['Character.AI', ['character.ai']],
   ['Poe', ['poe.com']],
+  // China
+  ['Qwen (Alibaba)', ['chat.qwen.ai', 'qwen.ai']],
+  ['Kimi (Moonshot AI)', ['kimi.moonshot.cn', 'kimi.com', 'kimi.ai']],
+  ['Doubao (ByteDance)', ['doubao.com']],
+  ['Ernie Bot (Baidu)', ['yiyan.baidu.com', 'wenxin.baidu.com']],
+  ['Zhipu Qingyan / ChatGLM', ['chatglm.cn']],
+  ['Hailuo AI (MiniMax)', ['hailuoai.com']],
+  ['Yuanbao (Tencent)', ['yuanbao.tencent.com']],
+  ['Yuewen (StepFun)', ['yuewen.cn']],
+  ['SiliconFlow', ['siliconflow.cn', 'siliconflow.com']],
+  // Europe
+  ['Luzia', ['luzia.com']],
+  ['Langdock', ['langdock.com']],
+  ['SwissGPT', ['swissgpt.ch']],
+  // Japan
+  ['Rakuten AI', ['ai.rakuten.co.jp']],
+  ['ELYZA', ['elyza.ai']],
+  ['Sakana AI', ['sakana.ai']],
+  ['PLaMo (Preferred Networks)', ['plamo.preferredai.jp']],
+  ['rinna', ['rinna.co.jp']],
+  // South Korea
+  ['CLOVA X (Naver)', ['clova-x.naver.com']],
+  ['Wrtn', ['wrtn.ai']],
+  ['EXAONE (LG AI Research)', ['exaone.ai']],
+  ['Upstage', ['upstage.ai']],
+  // Model routers and AI gateways
+  ['OpenRouter', ['openrouter.ai']],
+  ['Together AI', ['together.ai']],
+  ['Fireworks AI', ['fireworks.ai']],
+  ['Groq', ['groq.com']],
+  ['fal.ai', ['fal.ai']],
+  ['Requesty', ['requesty.ai']],
+  ['LiteLLM', ['litellm.ai']],
+  ['Portkey', ['portkey.ai']],
 ];
 
 // URL paths that look like a model endpoint on any host (incl. the site's own server). Heuristic.

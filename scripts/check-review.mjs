@@ -19,6 +19,11 @@ const RULES = [
 ];
 const NEVER_OMIT = new Set(['test', 'privacy', 'cve']);
 
+/** Bots whose version-bump pull requests are reviewed by the required CI checks instead of a footer. */
+const DEPENDENCY_BOTS = new Set(['dependabot[bot]']);
+/** Files such a pull request may touch; anything else needs the normal footer. */
+const BOT_FILES = /^(package\.json|package-lock\.json|\.github\/workflows\/[^/]+\.ya?ml)$/;
+
 /**
  * @param {string[]} files changed paths
  * @param {{cveFix?: boolean}} [opts] cveFix: a pull request that only patches a known vulnerability
@@ -47,10 +52,13 @@ export function parseFooter(body) {
 /**
  * @param {string} body pull request description
  * @param {string[]} files changed paths
- * @param {{cveFix?: boolean}} [opts]
+ * @param {{cveFix?: boolean, author?: string}} [opts] author: pull request author login
  */
 export function checkReview(body, files, opts = {}) {
   const required = requiredReviews(files, opts);
+  if (DEPENDENCY_BOTS.has(opts.author || '') && files.length && files.every(f => BOT_FILES.test(f))) {
+    return { signedOff: true, required, problems: [], note: 'automated dependency update: version files only; verified by the required checks (verify, e2e). Docs not required.' };
+  }
   const rows = parseFooter(body || '');
   if (!rows) return { signedOff: false, required, problems: ['no review footer (<!-- agentic-review --> table) in the description'] };
   const problems = [];
@@ -71,9 +79,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
   const body = readFileSync(arg('--body-file'), 'utf8');
   const files = readFileSync(arg('--files-file'), 'utf8').split('\n').filter(Boolean);
-  const res = checkReview(body, files, { cveFix: process.argv.includes('--cve-fix') });
+  const res = checkReview(body, files, { cveFix: process.argv.includes('--cve-fix'), author: arg('--author') || '' });
   const report = [`### Agentic review sign-off: ${res.signedOff ? 'SIGNED OFF' : 'NOT SIGNED OFF'}`, '',
-    `Required for these changes: ${res.required.join(', ')}`, '', ...res.problems.map(p => `- ${p}`)].join('\n');
+    res.note ? `Signed off as an ${res.note}` : `Required for these changes: ${res.required.join(', ')}`, '', ...res.problems.map(p => `- ${p}`)].join('\n');
   console.log(report);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report + '\n');
   process.exit(res.signedOff ? 0 : 1);

@@ -715,3 +715,44 @@ test('old saved tab reports in History render a short note instead of failing', 
   const html = renderReport({ kind: 'tabs', title: 'Tab report', generatedAt: '2026-12-07T00:00:00Z', data: {} }, { interactive: true });
   assert.match(html, /no longer/);
 });
+
+// --- store review kit (scripts/build-review-kit.mjs) ---
+test('review kit text matches the manifest; drift in name, summary or permissions is caught', async () => {
+  const { kitProblems } = await import('../scripts/build-review-kit.mjs');
+  const fs = await import('node:fs');
+  const m = JSON.parse(fs.readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
+  const root = new URL('..', import.meta.url).pathname;
+  assert.deepEqual(kitProblems(m, root), []);
+  assert.match(kitProblems({ ...m, name: 'Other name' }, root).join(), /LISTING.md.*name/);
+  assert.match(kitProblems({ ...m, description: 'Other summary' }, root).join(), /LISTING.md.*summary/);
+  assert.match(kitProblems({ ...m, permissions: [...m.permissions, 'downloads'] }, root).join(), /PRIVACY-TAB.md.*downloads/);
+  assert.match(kitProblems({ ...m, permissions: m.permissions.filter(p => p !== 'storage') }, root).join(), /PRIVACY-TAB.md.*storage.*not in the manifest/);
+});
+
+// --- AI sites by region (user-supplied list, 2026-12-08; addresses checked by HTTP the same day) ---
+test('AI sites: chat apps and AI gateways worldwide are recognized as AI services', () => {
+  const hosts = ['chat.deepseek.com', 'www.deepseek.com', 'chat.qwen.ai', 'kimi.moonshot.cn', 'www.kimi.com', 'www.kimi.ai',
+    'www.doubao.com', 'yiyan.baidu.com', 'wenxin.baidu.com', 'chatglm.cn', 'hailuoai.com', 'yuanbao.tencent.com', 'yuewen.cn',
+    'chat.mistral.ai', 'www.luzia.com', 'langdock.com', 'swissgpt.ch', 'ai.rakuten.co.jp', 'elyza.ai', 'sakana.ai',
+    'plamo.preferredai.jp', 'rinna.co.jp', 'clova-x.naver.com', 'wrtn.ai', 'exaone.ai', 'console.upstage.ai',
+    'openrouter.ai', 'www.together.ai', 'fireworks.ai', 'groq.com', 'poe.com', 'fal.ai', 'www.requesty.ai', 'www.litellm.ai',
+    'portkey.ai', 'www.siliconflow.cn', 'www.siliconflow.com'];
+  const missed = hosts.filter(h => !analyzeNetwork({ url: `https://${h}/`, requests: [], resources: [] }).aiSite);
+  assert.deepEqual(missed, []);
+  assert.equal(analyzeNetwork({ url: 'https://www.baidu.com/', requests: [], resources: [] }).aiSite, null, 'plain Baidu search is not an AI site');
+  assert.equal(analyzeNetwork({ url: 'https://www.tencent.com/', requests: [], resources: [] }).aiSite, null);
+});
+
+// --- automated dependency PRs (Dependabot) ---
+test('review: Dependabot version bumps sign off without a footer; anything wider or from others does not', async () => {
+  const { checkReview } = await import('../scripts/check-review.mjs');
+  const bot = { author: 'dependabot[bot]' };
+  assert.equal(checkReview('Bumps actions/checkout from 4 to 7.', ['.github/workflows/ci.yml', '.github/workflows/review.yml'], bot).signedOff, true);
+  assert.equal(checkReview('Bumps eslint.', ['package.json', 'package-lock.json'], bot).signedOff, true);
+  const wide = checkReview('Bumps x.', ['package-lock.json', 'src/lib/network.js'], bot);
+  assert.equal(wide.signedOff, false);
+  assert.match(wide.problems.join(), /no review footer/);
+  assert.equal(checkReview('Bumps x.', ['package.json'], { author: 'someone' }).signedOff, false);
+  assert.equal(checkReview('Bumps x.', ['package.json'], { author: 'dependabot' }).signedOff, false, 'only the real bot account');
+  assert.match(checkReview('Bumps x.', ['package.json'], bot).note, /automated dependency update/);
+});

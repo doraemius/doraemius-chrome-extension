@@ -1,7 +1,7 @@
 {
-  "when": "2026-12-08T08:56:14.283Z",
-  "extension": "0.8.0",
-  "commit": "a58fce0",
+  "when": "2026-12-08T09:24:50.042Z",
+  "extension": "0.8.1",
+  "commit": "69ed5ac",
   "chrome": "mac_arm-158.0.8127.107",
   "pass": 43,
   "total": 43,
@@ -9,12 +9,12 @@
     {
       "feature": "side panel opens (real panel, real window)",
       "ok": true,
-      "evidence": "mgpobbmbpcbacibnappgmfdbaclbgbpo"
+      "evidence": "idcjdphpmapciimojfbgnmcejbohfgkn"
     },
     {
       "feature": "Analyze produces a report with scorecard",
       "ok": true,
-      "evidence": "Version 0.8.0 |  | Analyze | History | Solar program approved — Daily News |  | www.dailynews-demo.com/article.html · 12/8/2026, 12:"
+      "evidence": "Version 0.8.1 |  | Analyze | History | Solar program approved — Daily News |  | www.dailynews-demo.com/article.html · 12/8/2026, 1:2"
     },
     {
       "feature": "Save JSON downloads a file from the side panel",
@@ -44,7 +44,7 @@
     {
       "feature": "Save HTML downloads a self-contained report",
       "ok": true,
-      "evidence": "12206 bytes"
+      "evidence": "12205 bytes"
     },
     {
       "feature": "Tables → CSV downloads, formula neutralized",
@@ -204,7 +204,7 @@
     {
       "feature": "SPA address change: report refreshed for the new address",
       "ok": true,
-      "evidence": "Version 0.8.0 |  | Analyze | History | SPA page two |  | www.dailynews-demo.com/spa/page2 · 12/8/2026, 12:55:49 AM |  | Trackers | Signals | 2 | AI | Third parties |  | AI model running in"
+      "evidence": "Version 0.8.1 |  | Analyze | History | SPA page two |  | www.dailynews-demo.com/spa/page2 · 12/8/2026, 1:24:25 AM |  | Trackers | Signals | 2 | AI | Third parties |  | AI model running in "
     },
     {
       "feature": "no Tabs button (feature removed for the store single-purpose rule)",
@@ -214,7 +214,7 @@
     {
       "feature": "History lists saved reports",
       "ok": true,
-      "evidence": "15 saved"
+      "evidence": "16 saved"
     },
     {
       "feature": "shipped build without toolbar click: panel explains to click the D icon (no crash)",

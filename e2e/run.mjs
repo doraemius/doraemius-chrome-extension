@@ -253,6 +253,7 @@ async function testBuild() {
   if (!asked) debug('buttons:', await loc.page.evaluate(`(() => { const box = document.getElementById('chat'); const br = box.getBoundingClientRect(); return [...document.querySelectorAll('button')].map(b => { const r = b.getBoundingClientRect(); const l = ((b.getAttribute('aria-label') || '') + ' ' + (b.title || '') + ' ' + (b.innerText || '')).trim(); return l + ' rects=' + b.getClientRects().length + ' match=' + /\\b(send|submit)\\b/i.test(l) + ' d=' + Math.round(Math.hypot(r.left - br.right, r.top - br.bottom)) + ' dis=' + b.disabled; }).join(' ; '); })()`));
   if (!asked) debug('ai-info status:', await env.panel.evaluate(`document.getElementById('status').innerText`), '| chat value =', await loc.page.evaluate(`document.getElementById('chat').value.slice(0, 40)`));
   check('AI info types the questions into the page chat and presses Send (not a look-alike button)', asked && /Trainer/.test(asked) && /Censorship/.test(asked) && !(await loc.page.evaluate('window.__wrong || false')), asked ? asked.slice(0, 60) : 'nothing sent');
+  await snap(env, loc.page, '4-ai-info', 'AI info: ask the on-device AI about its trainer, instructions and limits', 'network');
 
   // 4. Watch AI from page load (opt-in, registers document_start probe, reloads).
   const onl = await openTab(env, '/ai-onload.html');
@@ -311,6 +312,7 @@ async function testBuild() {
   // 8. History keeps reports.
   await click(env.panel, '#btn-recent');
   const hist = await waitFor(env.panel, `document.querySelectorAll('.recent li').length`, 4000);
+  if (!hist) debug('history panel:', (await panelText(env)).slice(0, 300).replace(/\n/g, ' | '));
   check('History lists saved reports', hist > 3, `${hist} saved`);
   await env.cdp.close();
 }
