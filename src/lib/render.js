@@ -51,7 +51,7 @@ export function networkBlock(n, { interactive = false, watching = false } = {}) 
     'Hosts contacted': `${n.counts.hosts} (${n.counts.thirdPartyHosts} third-party)`,
     'Sent by page code': `${n.counts.scripted} (fetch ${t.fetch || 0} · XHR ${t.xmlhttprequest || 0} · beacon ${t.beacon || 0})`,
   }));
-  if (interactive) parts.push(`<div class="actions"><button data-act="watch">${watching ? 'Stop watching' : 'Watch live while this panel is open'}</button></div>`);
+  if (interactive) parts.push(`<div class="actions"><button data-act="watch">${watching ? 'Stop watching' : 'Watch live while this panel is open'}</button> <button id="btn-watch-load" title="Counts AI activity from the moment the page starts loading on this site. Asks for access to this site; undo any time.">Watch AI from page load</button></div>`);
   if (n.possiblyTruncated) parts.push('<p class="warn">The browser keeps about 250 request records by default, so older requests on this page may be missing. Use “Watch live” to catch new ones.</p>');
 
   const aiDirect = n.ai.filter(a => a.kind === 'direct AI API call');
@@ -62,6 +62,10 @@ export function networkBlock(n, { interactive = false, watching = false } = {}) 
   if (n.aiSite) ai += `<p class="warn"><strong>This site is an AI service</strong> (${e(n.aiSite)}). What you type is sent to its own servers for the model, so it does not show up as a call to a separate AI provider.</p>`;
   if (aiLook.length) ai += `<p class="warn"><strong>AI-looking endpoints:</strong></p><ul>${aiLook.map(a => `<li>${e(a.name)} <span class="mono muted">${a.evidence.map(e).join(', ')}</span></li>`).join('')}</ul>`;
   const kindList = (k, head, note) => { const xs = n.ai.filter(a => a.kind === k); return xs.length ? `<p class="warn"><strong>${head}</strong> ${note}</p><ul>${xs.map(a => `<li>${e(a.name)} <span class="mono muted">${a.evidence.map(e).join(', ')}</span></li>`).join('')}</ul>` : ''; };
+  const CONF = { seen: 'seen', likely: 'likely', possible: 'possible' };
+  if (n.aiKinds && n.aiKinds.length) ai = `<p><strong>What kind of AI:</strong></p><ul>${n.aiKinds.map(k => `<li><strong>${e(k.kind)}</strong> <span class="tag tag-${k.confidence}">${CONF[k.confidence]}</span><br><span class="muted">${e(k.why)}</span></li>`).join('')}</ul>` + ai;
+  ai += kindList('streamed reply', 'Streamed replies:', 'answers that arrive piece by piece, the way AI chat replies do. When the address is on the site itself, an AI provider may be hidden behind the site.');
+  ai += kindList('hidden-AI clue', 'Clues that can hide AI:', 'background workers, persistent channels, large unlabelled downloads or programs. Each is normal on its own; several together are worth a look.');
   ai += kindList('built-in browser AI', 'Built-in browser AI used:', 'the page called the AI built into your browser (for example Gemini Nano in Chrome). It runs on your device and makes no network request, so only calls made after you clicked Analyze are counted.');
   ai += kindList('local AI engine', 'AI engine on your computer:', 'the page sends requests to an AI program running on your own machine (such as Ollama or LM Studio).');
   ai += kindList('embedded AI app', 'Embedded AI app:', 'part of this page is an app from an AI demo host. Doraemius cannot look inside it from here; open the frame address directly and analyze it there.');
@@ -74,7 +78,7 @@ export function networkBlock(n, { interactive = false, watching = false } = {}) 
   if (n.storageMB != null && n.storageMB >= 100 && !n.ai.some(a => a.kind === 'in-browser AI model')) ai += `<p class="muted">This site stores ${n.storageMB.toLocaleString('en-US')} MB on this device.</p>`;
   if (!ai) ai = '<p class="ok">No direct calls to known AI services seen.</p>';
   if (n.builtInAiAvailable && n.builtInAiAvailable.length) ai += `<p class="muted">Built-in AI available to pages in this browser: ${n.builtInAiAvailable.map(e).join(', ')}.</p>`;
-  parts.push(`<h3>AI services</h3>${ai}<p class="muted">Only calls made directly from your browser are visible. Most sites send your text to their own server first, which may then use AI. That looks like an ordinary call to the site.</p>`);
+  parts.push(`<h3>AI services</h3>${ai}<p class="muted">AI used only on the site's servers (for example while the page is generated) cannot be seen from the browser. Activity inside background workers and other extensions is also invisible; only its side effects (downloads, storage, streams) show. Only calls made directly from your browser are visible. Most sites send your text to their own server first, which may then use AI. That looks like an ordinary call to the site.</p>`);
 
   const rows = n.hosts.slice(0, 40).map(h => `<tr><td class="mono">${e(h.host)}</td><td>${h.thirdParty ? 'third-party' : 'this site'}</td><td>${e(h.scripted)}</td><td>${e(h.total)}</td><td class="mono">${Object.entries(h.types).map(([k, v]) => `${e(k)} ${e(v)}`).join(', ')}</td></tr>`).join('');
   if (rows) parts.push(`<h3>Where requests went</h3><div class="scroll"><table><tr><th>Host</th><th>Party</th><th>By page code</th><th>All</th><th>Types</th></tr>${rows}</table></div>${n.hosts.length > 40 ? `<p class="muted">… ${n.hosts.length - 40} more hosts</p>` : ''}`);

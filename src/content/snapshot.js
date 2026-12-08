@@ -83,6 +83,9 @@ export async function takeSnapshot() {
     type: r.initiatorType || 'other',
     start: Math.round(r.startTime),
     status: typeof r.responseStatus === 'number' ? r.responseStatus : null,
+    ct: (r.contentType || '').slice(0, 60),
+    size: r.decodedBodySize || 0,
+    recv: r.responseEnd && r.responseStart ? Math.round(r.responseEnd - r.responseStart) : 0,
   }));
   const metaCsp = [...document.querySelectorAll('meta[http-equiv]')]
     .filter(m => /content-security-policy/i.test(m.httpEquiv))
@@ -97,6 +100,20 @@ export async function takeSnapshot() {
     if (self.caches) cacheNames = await Promise.race([caches.keys(), new Promise(r => setTimeout(() => r([]), 500))]);
   } catch { /* storage blocked */ }
 
+  // Addresses stored in the browser cache that look like model files (names only; other entries are not kept).
+  let cachedModelUrls = [], cachedEntries = 0;
+  try {
+    const MODEL = /\.(onnx|gguf|safetensors|tflite|task)(\?|$)|params_shard_\d+|ndarray-cache|tensor-cache|mlc-chat-config|tokenizer\.json|\/resolve\/main\//i;
+    const scan = (async () => {
+      for (const name of cacheNames.slice(0, 30)) {
+        const reqs = await (await caches.open(name)).keys();
+        cachedEntries += reqs.length;
+        for (const q of reqs) if (MODEL.test(q.url) && cachedModelUrls.length < 40) cachedModelUrls.push(q.url.slice(0, 300));
+        if (cachedEntries > 5000) break;
+      }
+    })();
+    await Promise.race([scan, new Promise(r => setTimeout(r, 800))]);
+  } catch {}
   let storageMB = null, dbNames = [];
   try { const est = await Promise.race([navigator.storage.estimate(), new Promise(r => setTimeout(() => r(null), 500))]); if (est) storageMB = Math.round(est.usage / 1e6); } catch {}
   try { if (indexedDB.databases) dbNames = (await Promise.race([indexedDB.databases(), new Promise(r => setTimeout(() => r([]), 500))])).map(d => d.name).filter(Boolean); } catch {}
@@ -112,6 +129,8 @@ export async function takeSnapshot() {
 
   return {
     cacheNames: cacheNames.slice(0, 30),
+    cachedModelUrls,
+    cachedEntries,
     opfsNames,
     storageMB,
     dbNames: dbNames.slice(0, 30),
@@ -159,7 +178,9 @@ export function collectRequests(since) {
         for (const r of list.getEntries()) {
           if (log.length >= 5000) break;
           log.push({ url: r.name.slice(0, 500), type: r.initiatorType || 'other', start: Math.round(r.startTime),
-            status: typeof r.responseStatus === 'number' ? r.responseStatus : null });
+            status: typeof r.responseStatus === 'number' ? r.responseStatus : null,
+            ct: (r.contentType || '').slice(0, 60), size: r.decodedBodySize || 0,
+            recv: r.responseEnd && r.responseStart ? Math.round(r.responseEnd - r.responseStart) : 0 });
         }
       }).observe({ type: 'resource', buffered: true });
     } catch { /* PerformanceObserver unavailable */ }

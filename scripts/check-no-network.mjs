@@ -23,6 +23,11 @@ const RULES = [
   [/url\(\s*['"]?https?:/i, 'remote CSS url()'],
   [/chrome\.(identity|webRequest|cookies|history)\b/, 'sensitive chrome API'],
 ];
+// Checked even on lines marked allow: actually opening a connection is never allowed.
+const STRICT = [
+  [/\bnew\s+(window\.)?(WebSocket|EventSource|RTCPeerConnection|XMLHttpRequest)\b/, 'opens a network connection'],
+  [/\.(send|connect)\s*\(\s*['"`]?wss?:/, 'socket send'],
+];
 const EXT = new Set(['.js', '.mjs', '.html', '.css', '.json']);
 
 function walk(dir) {
@@ -36,6 +41,7 @@ export function scan(dir) {
   const hits = [];
   for (const file of walk(dir)) {
     readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+      for (const [re, what] of STRICT) if (re.test(line)) hits.push(`${file}:${i + 1}: ${what}: ${line.trim().slice(0, 120)}`);
       if (/no-network-check:\s*allow/.test(line)) return;
       for (const [re, what] of RULES) if (re.test(line)) hits.push(`${file}:${i + 1}: ${what}: ${line.trim().slice(0, 120)}`);
     });

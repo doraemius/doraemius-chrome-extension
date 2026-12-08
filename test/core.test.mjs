@@ -566,3 +566,43 @@ test('wllama-style OPFS model storage detected by folder name', () => {
   assert.ok(n.ai.some(a => a.kind === 'in-browser AI model' && a.evidence[0] === 'files: wllama_cache'));
   assert.equal(analyzeNetwork({ url: 'https://x.example/', requests: [], opfsNames: ['drafts', 'thumbnails'] }).ai.length, 0);
 });
+
+// --- obfuscated AI: one planted case per hiding technique ---
+test('guard: opening a socket is caught even on an allow-marked line', async () => {
+  const { scan } = await import('../scripts/check-no-network.mjs');
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const d = mkdtempSync('/tmp/dnw-'); writeFileSync(`${d}/x.js`, "const s = new WebSocket('wss://x'); // no-network-check: allow\n");
+  assert.ok(scan(d).some(h => /opens a network connection/.test(h)));
+});
+
+test('obfuscation: disguised proxy streaming on first-party path -> remote AI via site server (likely/possible)', () => {
+  const n = analyzeNetwork({ url: 'https://app.example/', requests: [
+    { url: 'https://app.example/api/sync-state', type: 'fetch', start: 1, ct: 'text/event-stream', size: 8000, recv: 6400 }] });
+  const k = n.aiKinds.find(x => /site's own server/.test(x.kind));
+  assert.ok(k && k.confidence === 'possible', JSON.stringify(n.aiKinds));
+  const quiet = analyzeNetwork({ url: 'https://app.example/', requests: [{ url: 'https://app.example/api/x', type: 'fetch', start: 1, ct: 'application/json', size: 900, recv: 40 }] });
+  assert.equal(quiet.aiKinds.length, 0);
+});
+
+test('obfuscation: renamed/chunked model shards -> large-download clue; local engine behind custom domain -> Ollama-style API', () => {
+  const shards = Array.from({ length: 6 }, (_, i) => ({ url: `https://cdn.game.example/textures/pack${i}.bin`, type: 'fetch', start: i, ct: 'application/octet-stream', size: 40e6, recv: 900 }));
+  const n = analyzeNetwork({ url: 'https://game.example/', requests: shards });
+  assert.ok(n.ai.some(a => a.kind === 'hidden-AI clue' && /240 MB/.test(a.name)));
+  const imgs = analyzeNetwork({ url: 'https://photos.example/', requests: shards.map(s => ({ ...s, ct: 'image/jpeg' })) });
+  assert.equal(imgs.ai.length, 0, 'big images are not a clue');
+  const o = analyzeNetwork({ url: 'https://ui.example/', requests: [{ url: 'https://local-assets.example.com/api/tags', type: 'fetch', start: 1, ct: 'application/json', size: 500, recv: 5 }] });
+  assert.ok(o.aiKinds.some(k => k.kind === 'AI engine on your computer' && k.confidence === 'possible'));
+});
+
+test('obfuscation: worker + wasm + shaders + cache pre-seeding read from probe/snapshot', () => {
+  const n = analyzeNetwork({ url: 'https://x.example/', requests: [], storageMB: 1200,
+    cachedModelUrls: ['https://cdn.x.example/a/b/params_shard_1.bin'],
+    aiProbe: { available: [], calls: { 'WebGPU device (GPU compute)': 1 }, workers: [{ kind: 'Worker', src: 'blob (generated in the page)' }],
+      wasm: [{ mb: 3.1, kinds: ['llama.cpp'], symbols: 220 }], shaders: { count: 40, nn: { matmul: 12, softmax: 3, rope: 2 } }, sockets: { 'localhost:11434': 1 }, streams: {}, rtc: 0 } });
+  const names = n.ai.map(a => a.name).join(' | ');
+  for (const want of ['AI runtime in WebAssembly: llama.cpp', 'GPU shaders doing neural-network math', 'model files in the browser cache', 'background worker', 'WebSocket to your computer'])
+    assert.ok(names.includes(want), want + ' missing in ' + names);
+  assert.ok(n.aiKinds.some(k => k.kind === 'AI model running in your browser' && k.confidence === 'likely'));
+  const benign = analyzeNetwork({ url: 'https://game.example/', requests: [], aiProbe: { calls: {}, workers: [{ kind: 'Worker', src: 'game.example/physics.js' }], wasm: [{ mb: 2, kinds: [], symbols: 40 }], shaders: { count: 30, nn: {} }, sockets: {}, streams: {}, rtc: 0 } });
+  assert.equal(benign.aiKinds.length, 0, 'a game with a worker and wasm is not called AI');
+});

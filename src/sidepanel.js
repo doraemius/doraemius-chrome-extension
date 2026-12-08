@@ -318,6 +318,29 @@ out.addEventListener('click', async ev => {
   }
 });
 
+// Opt-in: register the AI probe at document_start for this site, so activity that starts with the page
+// (engines created at load, workers, WebAssembly, GPU) is counted. Needs the site's permission; undoable.
+document.addEventListener('click', ev => {
+  const btn = ev.target.closest('#btn-watch-load');
+  if (!btn || !currentSnap) return;
+  ev.preventDefault(); ev.stopPropagation();
+  let origin; try { origin = new URL(currentSnap.url).origin; } catch { return; }
+  if (!/^https?:/.test(origin)) return;
+  const tabId = currentTabId;
+  const id = 'probe-' + origin.replace(/[^a-z0-9]/gi, '_');
+  chrome.permissions.request({ origins: [origin + '/*'] }).then(async ok => {
+    if (!ok) return setStatus('Not enabled: Chrome access to this site was not granted.', true);
+    const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
+    if (existing.length) {
+      await chrome.scripting.unregisterContentScripts({ ids: [id] });
+      return setStatus('Stopped watching AI from page load on this site.');
+    }
+    await chrome.scripting.registerContentScripts([{ id, matches: [origin + '/*'], js: ['src/content/ai-probe-auto.js'], world: 'MAIN', runAt: 'document_start', allFrames: false, persistAcrossSessions: true }]);
+    setStatus('Watching AI from page load on this site. Reloading the page… then click Analyze again. Click the same button to stop.');
+    if (tabId != null) chrome.tabs.reload(tabId);
+  }).catch(err => setStatus(String(err && err.message || err), true));
+}, true);
+
 $('btn-page').addEventListener('click', runPageReport);
 $('btn-tabs').addEventListener('click', runTabReport);
 $('btn-recent').addEventListener('click', showRecent);

@@ -34,6 +34,8 @@ export function scorePage(d) {
     if (widgets.length) { level = 'yellow'; text = `AI chat widget: ${widgets.map(w => w.name).join(', ')}`; }
     if (looking.length) { level = 'yellow'; text = `${plural(looking.length, 'AI-looking endpoint')}`; }
     if (direct.length) { level = 'yellow'; text = `calls ${direct.map(a => a.name).join(', ')} directly`; }
+    const kinds = (n.aiKinds || []).filter(k => k.confidence !== 'possible');
+    if (kinds.length && !direct.length) { level = 'yellow'; text = kinds.map(k => `${k.kind} (${k.confidence})`).join(' · '); }
     if (secret) { level = 'red'; text = 'possible secret API key in page script'; }
     cats.push({ id: 'network', label: 'AI', level, text, count: direct.length + looking.length + widgets.length + local.length + builtIn.length + engines.length + frames.length });
 

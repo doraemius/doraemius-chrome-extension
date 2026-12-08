@@ -152,6 +152,33 @@ const MODEL_FILES = [
 ];
 const MODEL_HOSTS = [/(^|\.)huggingface\.co$/, /(^|\.)hf\.co$/];
 
+/**
+ * Bonus verdict: which KIND of AI use the evidence points to, with how sure we are.
+ * seen = an AI call itself was observed; likely = strong indirect evidence; possible = clues only.
+ */
+export function classifyAi(ai, aiSite) {
+  const has = k => ai.filter(a => a.kind === k);
+  const out = [];
+  const direct = has('direct AI API call'), own = has("AI site's own service"), looking = has('AI-looking endpoint');
+  if (direct.length) out.push({ kind: 'Remote AI service, called from your browser', confidence: 'seen', why: direct.map(a => a.name).join(', ') });
+  if (aiSite || own.length || looking.some(a => / sent$/.test(a.name))) out.push({ kind: "Remote AI through the site's own server", confidence: 'seen', why: aiSite || 'chat endpoint' });
+  const streamed = has('streamed reply');
+  if (!aiSite && (streamed.length || looking.length)) out.push({ kind: "Remote AI through the site's own server", confidence: streamed.length && looking.length ? 'likely' : 'possible', why: [...looking, ...streamed].map(a => a.name).slice(0, 2).join(', ') + ' (an AI answer arrives as a stream; the provider is hidden behind the site)' });
+  const model = has('in-browser AI model');
+  if (model.length) out.push({ kind: 'AI model running in your browser', confidence: model.some(a => /runtime|shaders|model file|weights|cache|stored/.test(a.name)) ? 'likely' : 'possible', why: model.map(a => a.name).slice(0, 3).join(', ') });
+  const builtIn = has('built-in browser AI');
+  if (builtIn.length) out.push({ kind: "Your browser's built-in AI", confidence: 'seen', why: builtIn.map(a => a.name.split(' ')[0]).join(', ') });
+  const engine = has('local AI engine');
+  if (engine.length) out.push({ kind: 'AI engine on your computer', confidence: engine.some(a => !/another name|to your computer/.test(a.name)) ? 'seen' : 'possible', why: engine.map(a => a.name).slice(0, 3).join(', ') });
+  const clues = has('hidden-AI clue');
+  if (!out.length && clues.length >= 2) out.push({ kind: 'Possible hidden AI', confidence: 'possible', why: clues.map(a => a.name).slice(0, 3).join(', ') + ' — none of these prove AI on its own' });
+  // de-duplicate kinds, keep the most confident
+  const rank = { seen: 2, likely: 1, possible: 0 };
+  const best = new Map();
+  for (const x of out) if (!best.has(x.kind) || rank[x.confidence] > rank[best.get(x.kind).confidence]) best.set(x.kind, x);
+  return [...best.values()];
+}
+
 export function analyzeNetwork(snap) {
   const page = parse(snap.url);
   const pageSite = page ? siteOf(page.hostname) : '';
@@ -219,6 +246,47 @@ export function analyzeNetwork(snap) {
   }
   const probe = snap.aiProbe || { available: [], calls: {} };
   for (const [label, count] of Object.entries(probe.calls || {})) addAi(label, label.startsWith('WebGPU') ? 'GPU compute' : 'built-in browser AI', `${count} call${count === 1 ? '' : 's'} since analysis started`);
+  for (const w of probe.wasm || []) {
+    if (w.kinds && w.kinds.length) addAi(`AI runtime in WebAssembly: ${w.kinds.join(', ')}`, 'in-browser AI model', `${w.mb != null ? w.mb + ' MB, ' : ''}${w.symbols} names`);
+    else if (w.mb >= 5) addAi('large WebAssembly program (unlabelled)', 'hidden-AI clue', `${w.mb} MB`);
+  }
+  const nnWords = Object.keys((probe.shaders && probe.shaders.nn) || {});
+  if (nnWords.length >= 2) addAi('GPU shaders doing neural-network math', 'in-browser AI model', `${probe.shaders.count} shaders; words: ${nnWords.slice(0, 6).join(', ')}`);
+  for (const w of probe.workers || []) addAi('background worker', 'hidden-AI clue', `${w.kind}: ${w.src}`);
+  for (const [h, c] of Object.entries(probe.sockets || {})) {
+    const local = LOCAL_HOST.test(h.replace(/:\d+$/, '')) || /^\[::1\]/.test(h);
+    addAi(local ? 'WebSocket to your computer' : 'WebSocket (persistent channel)', local ? 'local AI engine' : 'hidden-AI clue', `${h} ×${c}`); // no-network-check: allow (label text)
+  }
+  for (const [h, c] of Object.entries(probe.streams || {})) addAi('server-sent event stream', 'streamed reply', `${redactIds(h)} ×${c}`);
+  if (probe.rtc) addAi('WebRTC data channel', 'hidden-AI clue', `${probe.rtc} channel${probe.rtc === 1 ? '' : 's'}`);
+
+  // Streamed text replies (how chat answers arrive, even through a disguised proxy on the site's own domain).
+  for (const q of reqs) {
+    if (!SCRIPTED.has(q.type) && q.type !== 'other') continue;
+    const ct = (q.ct || '').toLowerCase();
+    const u = parse(q.url); if (!u) continue;
+    const ev = `${u.host}${redactIds(u.pathname).slice(0, 50)} (${ct || 'unknown type'}, ${(q.recv / 1000).toFixed(1)} s)`;
+    if (/event-stream|x-ndjson|jsonl/.test(ct)) addAi(/x-ndjson/.test(ct) ? 'streamed NDJSON reply (Ollama-style)' : 'streamed text reply', 'streamed reply', ev);
+    else if (q.recv >= 2500 && q.size > 0 && q.size < 2e6 && /text\/plain|json|^$/.test(ct)) addAi('slow-streaming small reply', 'streamed reply', ev);
+    // Ollama / OpenAI-compatible path shapes on ANY host (a local engine behind a custom name).
+    const sig = /^\/api\/(generate|tags|pull|ps|show|embed|embeddings)\b/.test(u.pathname) || (/^\/api\/chat\b/.test(u.pathname) && /x-ndjson/.test(ct));
+    if (sig && !localAiEngine(q.url)) addAi('Ollama-style API under another name', 'local AI engine', `${u.host}${u.pathname.slice(0, 30)}`);
+  }
+  // Big binary downloads, whatever they are called (renamed / chunked model shards).
+  const bulk = reqs.filter(q => (SCRIPTED.has(q.type) || q.type === 'other') && q.size > 0 && !/^(image|video|audio|font)\//.test(q.ct || ''));
+  const bulkMB = Math.round(bulk.reduce((t, q) => t + q.size, 0) / 1e6);
+  if (bulkMB >= 100) {
+    const byHost = {}; for (const q of bulk) { const h = parse(q.url)?.host || '?'; byHost[h] = (byHost[h] || 0) + q.size; }
+    addAi(`large data downloads (${bulkMB.toLocaleString('en-US')} MB)`, 'hidden-AI clue', Object.entries(byHost).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([h, b]) => `${h} ${Math.round(b / 1e6)} MB`).join(', '));
+  }
+  // Model files found inside the browser cache (even under a disguised cache name).
+  const cachedModels = (snap.cachedModelUrls || []).map(x => parse(x)).filter(Boolean);
+  if (cachedModels.length) addAi('model files in the browser cache', 'in-browser AI model', ...[`${cachedModels.length} file${cachedModels.length === 1 ? '' : 's'}, e.g. ${cachedModels[0].host}${cachedModels[0].pathname.split('/').slice(-1)[0].slice(0, 40)}`]);
+  if (snap.storageMB >= 500 && !ai.some(a => a.kind === 'in-browser AI model') && ai.some(a => a.kind === 'hidden-AI clue' || a.kind === 'GPU compute'))
+    addAi(`large hidden storage (${snap.storageMB.toLocaleString('en-US')} MB)`, 'hidden-AI clue', 'no model names found, but other clues are present');
+
+  // Browser extensions injecting into this page (their own traffic is invisible here).
+  const extIds = [...new Set((snap.resources || []).filter(x => /^chrome-extension:\/\//.test(x)).map(x => x.split('/')[2]))];
   for (const name of snap.cacheNames || []) {
     if (/webllm|web-llm|mlc|transformers-cache|onnx|mediapipe|tfjs|gguf|wllama/i.test(name)) addAi('model files stored in this site\'s cache', 'in-browser AI model', `cache: ${String(name).slice(0, 60)}`);
   }
@@ -260,6 +328,8 @@ export function analyzeNetwork(snap) {
     hosts: hostList,
     ai: ai.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name)),
     aiSite,
+    aiKinds: classifyAi(ai, aiSite),
+    extensionsInPage: extIds.length,
     builtInAiAvailable: (snap.aiProbe && snap.aiProbe.available) || [],
     storageMB: snap.storageMB ?? null,
     aiSignals: signals,
