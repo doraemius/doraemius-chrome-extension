@@ -495,3 +495,13 @@ test('scorecard: clean page all green; trackers yellow; high signal red', () => 
   assert.equal(scorePage(d).overall, 'red');
   assert.match(renderReport(clean, {}), /class="score score-green"/);
 });
+
+test('network: AI site own chat calls detected, ids redacted (seen: claude.ai, live)', () => {
+  const org = '1f2e3d4c-5b6a-4789-8abc-def012345678', conv = '20c56ea6-4b97-4641-8f6f-1032574360ca';
+  const n = analyzeNetwork({ url: `https://claude.ai/chat/${conv}`, requests: [R(`https://claude.ai/api/organizations/${org}/chat_conversations/${conv}/completion`, 'fetch')] });
+  const f = n.ai.find(a => a.name === 'Claude chat message sent');
+  assert.ok(f, JSON.stringify(n.ai));
+  assert.ok(!JSON.stringify(n).includes(org) || !JSON.stringify(n.ai).includes(org));
+  assert.ok(!JSON.stringify(n.ai).includes(conv));
+  assert.ok(analyzeNetwork({ url: 'https://news.example/', requests: [R('https://news.example/api/comments/completion', 'fetch')] }).ai.length === 0);
+});

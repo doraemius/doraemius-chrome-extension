@@ -69,6 +69,12 @@ export const AI_SITES = [
 
 // URL paths that look like a model endpoint on any host (incl. the site's own server). Heuristic.
 const AI_PATHS = [
+  // First-party chat endpoints of AI sites (path shapes; heuristic, not an exhaustive list).
+  [/\/chat_conversations\/[^/]+\/(retry_)?completion\b/, 'Claude chat message sent'],
+  [/\/backend-api\/(f\/)?conversation\b/, 'ChatGPT chat message sent'],
+  [/StreamGenerate\b/, 'Gemini chat message sent'],
+  [/\/perplexity_ask\b/, 'Perplexity question sent'],
+  [/\/api\/v0\/chat\/completion\b/, 'DeepSeek chat message sent'],
   [/\/v1\/chat\/completions\b/, 'OpenAI-style chat completions endpoint'],
   [/\/v1\/(responses|completions|embeddings)\b/, 'OpenAI-style model endpoint'],
   [/\/v1\/messages\b/, 'Anthropic-style messages endpoint'],
@@ -115,6 +121,11 @@ export function cspConnectSrc(csp) {
 /**
  * @param {{url:string, requests?:{url,type,start,status}[], scripts?:{src?,inline?}[], metaCsp?:string, hints?:string[]}} snap
  */
+/** Hide account / conversation ids in paths shown in reports (UUIDs, long hex or digit runs). */
+export function redactIds(path) {
+  return String(path).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '…').replace(/\b[0-9a-f]{16,}\b|\b\d{6,}\b/gi, '…');
+}
+
 export function analyzeNetwork(snap) {
   const page = parse(snap.url);
   const pageSite = page ? siteOf(page.hostname) : '';
@@ -155,7 +166,7 @@ export function analyzeNetwork(snap) {
     const u = parse(r.url);
     if (!u || AI_PROVIDERS.some(([, pats]) => matchHost(u.hostname.toLowerCase(), pats))) continue;
     for (const [re, what] of AI_PATHS) {
-      if (re.test(u.pathname)) { addAi(what, 'AI-looking endpoint', redactEmbeddedIp(u.hostname.toLowerCase()) + u.pathname.slice(0, 60)); break; }
+      if (re.test(u.pathname)) { addAi(what, 'AI-looking endpoint', redactEmbeddedIp(u.hostname.toLowerCase()) + redactIds(u.pathname).slice(0, 80)); break; }
     }
   }
   const pageHost = page ? page.hostname.toLowerCase() : '';

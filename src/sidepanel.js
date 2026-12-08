@@ -166,6 +166,7 @@ function startWatch() {
 // Chrome's icon-click access ends when the tab navigates. To let the panel button work after that,
 // remember each tab's last site (in memory only) and, on click, ask for access to that one site.
 const lastOrigin = new Map();
+let resumeWatch = false;
 const hasAccess = new Set();
 let activeTabId = null;
 const refreshActiveId = () => activeTab().then(t => { activeTabId = t ? t.id : null; });
@@ -223,7 +224,7 @@ chrome.runtime.onMessage.addListener(async msg => {
     const tab = await activeTab();
     if (!tab || tab.id !== msg.tabId) return;
     const { [`snap:${msg.tabId}`]: snap } = await chrome.storage.session.get(`snap:${msg.tabId}`);
-    if (snap) { stopWatch(); showSnapshot(msg.tabId, snap); }
+    if (snap) { stopWatch(); showSnapshot(msg.tabId, snap); if (resumeWatch) { resumeWatch = false; startWatch(); } }
   } else if (msg?.type === 'snapshot-error') {
     const tab = await activeTab();
     if (tab && tab.id === msg.tabId) setStatus(explain(msg.error), true);
@@ -338,7 +339,19 @@ chrome.tabs.onUpdated.addListener(async (tabId, info) => {
   const tab = await activeTab();
   if (!tab || tab.id !== tabId) return;
   chrome.storage.session.remove(`snap:${tabId}`).catch(() => {});
-  if (current && current.kind === 'page') clearStale('Page changed. ' + NEED_CLICK);
+  if (!(current && current.kind === 'page')) return;
+  // Single-page apps (claude.ai, Gmail…) change the address without leaving the page; Chrome's access often
+  // survives that. Re-read the page; only clear the report if access is really gone.
+  const wasWatching = !!watchTimer;
+  if (info.status === 'loading' && !info.url) return; // wait for the url event of the same navigation
+  setTimeout(async () => {
+    try {
+      resumeWatch = wasWatching;
+      await workerExec('snapshot', tabId);
+    } catch {
+      clearStale('Page changed. ' + NEED_CLICK);
+    }
+  }, 800);
 });
 
 // The background usually has a fresh snapshot by the time the panel opens.
