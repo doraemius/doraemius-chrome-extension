@@ -18,13 +18,18 @@
 Once the store item is opted in to *Verified CRX uploads*, every update **must** be the signed `.crx`; a ZIP is
 not enough ([Chrome docs](https://developer.chrome.com/docs/webstore/update)).
 
-- **Create once:** `npm run crx-key`. Writes `~/.config/doraemius/cws-signing-key.pem` (mode 600; another path
+- **Create once, on a Mac (recommended):** `npm run crx-key -- --keychain`. Stores the key in the login
+  Keychain only (never on disk), trusted by no app, so **every use asks for Touch ID** (or the login password).
+  Answer **Allow**, never *Always Allow*: that would let the tool read it silently from then on. `npm run kit`
+  asks once per run; the key sits in a private temp file (folder 700, file 600) only while Chrome signs, and is
+  deleted afterwards. Keychain Access shows it as *doraemius-cws-signing-key*.
+- **Or as a file:** `npm run crx-key`. Writes `~/.config/doraemius/cws-signing-key.pem` (mode 600; another path
   with `DORAEMIUS_CRX_KEY`), never overwrites, refuses paths inside the repository, and prints the public key
   and its fingerprint.
-- **Back it up** (password manager or similar), never in the repo or the Google account. A lost key means a
+- **Back it up** (password manager or similar; for the Keychain copy: Keychain Access → the item → *Show password*, Touch ID), never in the repo or the Google account. A lost key means a
   Chrome Web Store support request; Google says replacement can take up to a week, with no publishing meanwhile.
 - **Opt in:** dashboard → item → **Package → Verified CRX uploads → Opt in**, paste the public key.
   Do it when no review is pending.
-- **Each release:** `REQUIRE_CRX=1 npm run kit`. Chrome (for Testing) signs the packed build; the script checks
+- **Each release:** `REQUIRE_CRX=1 npm run kit`. A key file is used if present, else the Keychain. Chrome (for Testing) signs the packed build; the script checks
   the CRX header carries *our* public key before copying it into the kit. Upload the `.crx`.
 - CI never signs: the key is not on GitHub. The GitHub Release keeps the unsigned ZIP.

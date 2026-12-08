@@ -832,6 +832,17 @@ test('CRX signing: key must live outside the repo; a CRX is accepted only if sig
   assert.equal(crxSignedBy(v2, der(ours)), false, 'old CRX2 format');
 });
 
+test('CRX key in the macOS Keychain: stored so that every read asks the user; no injection through the value', async () => {
+  const { keychainAddCommand, KEYCHAIN_SERVICE } = await import('../scripts/crx.mjs');
+  const cmd = keychainAddCommand('TUlJRXZ3SUJBREFO+/=');
+  assert.match(cmd, / -T "" /, 'no trusted app, so even the security tool must ask (Touch ID / password)');
+  assert.doesNotMatch(cmd, / -A /, '-A would let any app read it silently');
+  assert.ok(cmd.includes(`-s ${KEYCHAIN_SERVICE} `));
+  assert.ok(cmd.endsWith('"\n'));
+  assert.throws(() => keychainAddCommand('abc" -A -w "x'), /base64/);
+  assert.throws(() => keychainAddCommand('abc\nadd-generic-password'), /base64/);
+});
+
 test('ablation list still matches the code (each rule found exactly once)', async () => {
   const { ABLATIONS } = await import('../scripts/ablate.mjs');
   const { readFileSync } = await import('node:fs');

@@ -33,6 +33,8 @@ export const ABLATIONS = [
     find: 'return buf.subarray(12, 12 + len).includes(keyDer);', replace: 'return true;' },
   { id: 'key-outside-repo', file: 'scripts/crx.mjs', why: 'the signing key may not live inside the repository',
     find: "if (!rel.startsWith('..') && !isAbsolute(rel)) return", replace: 'if (false) return' },
+  { id: 'keychain-asks', file: 'scripts/crx.mjs', why: 'the Keychain copy of the key asks for Touch ID or a password on every read',
+    find: '-l "Doraemius CWS signing key" -T "" -w', replace: '-l "Doraemius CWS signing key" -w' },
   { id: 'doc-orphans', file: 'scripts/check-docs.mjs', why: 'every doc is linked from another doc',
     find: "if (!ROOTS.test(path) && !linked.has(path)) problems.push", replace: 'if (false) problems.push' },
   { id: 'doc-anchors', file: 'scripts/check-docs.mjs', why: 'a link to #section must find that heading',

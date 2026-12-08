@@ -28,11 +28,12 @@ unnoticed when code is refactored.
 | `dependabot-scope` | the Dependabot exception covers version files only | Dependabot test |
 | `crx-key-check` | a CRX counts only if signed by our key | CRX signing test |
 | `key-outside-repo` | the signing key may not be inside the repository | CRX signing test |
+| `keychain-asks` | the Keychain copy of the key asks for Touch ID or a password on every read | Keychain test |
 | `doc-orphans` | every doc is linked from another doc | doc lint test |
 | `doc-anchors` | a link to `#section` must find that heading | doc lint test |
 | `permission-budget` | no optional permission beyond the budget | no-Tabs test |
 
-Last run (2026-12-08): **13/13 caught**, baseline passing.
+Last run (2026-12-08): **14/14 caught**, baseline passing.
 
 ## Browser-level ablations (end to end)
 Unit tests cannot see the side panel. These are run by hand when the related code changes:

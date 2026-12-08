@@ -3,24 +3,24 @@
 // store-kit text with version filled in, and SHA256SUMS. Stops if the kit text disagrees with manifest.json.
 // With a signing key (scripts/crx.mjs) it also adds doraemius-<version>.crx, signed and checked against the key.
 // Usage: npm run kit   (REQUIRE_CRX=1 fails when the key is missing)
-import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, mkdtempSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, mkdtempSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { join, basename } from 'node:path';
 import { tmpdir } from 'node:os';
-import { KEY_PATH, keyPathProblem, crxSignedBy, publicKeyDer } from './crx.mjs';
+import { KEY_PATH, keyPathProblem, crxSignedBy, publicKeyDer, keySource, withSigningKey } from './crx.mjs';
 
 /** Sign the unpacked build into a CRX with Chrome, then check it carries our key. Returns the CRX path. */
 // Chrome is loaded only when signing: importing it at the top made the unit tests need Chrome (CI verify has none).
-async function signCrx(unz, version) {
+async function signCrx(unz, version, keyPath) {
   const { CFT } = await import('../e2e/cdp.mjs');
   const dir = mkdtempSync(join(tmpdir(), 'dor-crx-'));
   const src = join(dir, `doraemius-${version}`);
   execFileSync('cp', ['-R', unz, src]);
-  execFileSync(CFT, [`--pack-extension=${src}`, `--pack-extension-key=${KEY_PATH}`, `--user-data-dir=${join(dir, 'profile')}`,
+  execFileSync(CFT, [`--pack-extension=${src}`, `--pack-extension-key=${keyPath}`, `--user-data-dir=${join(dir, 'profile')}`,
     '--no-first-run', '--no-default-browser-check'], { stdio: 'pipe', timeout: 60000 });
   const crx = `${src}.crx`;
-  if (!crxSignedBy(readFileSync(crx), publicKeyDer(KEY_PATH))) throw new Error(`${crx} is not a CRX3 signed by ${KEY_PATH}`);
+  if (!crxSignedBy(readFileSync(crx), publicKeyDer(keyPath))) throw new Error(`${crx} is not a CRX3 signed by the signing key`);
   return crx;
 }
 
@@ -77,13 +77,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const keyProblem = keyPathProblem(KEY_PATH, '.');
   if (keyProblem) { console.error(keyProblem); process.exit(1); }
   let crx = null;
-  if (existsSync(KEY_PATH)) {
-    crx = await signCrx(unz, m.version);
-    console.log(`signed CRX (verified CRX uploads): ${basename(crx)}, key ${KEY_PATH}`);
+  const source = keySource();
+  if (source) {
+    if (source === 'keychain') console.log('signing: macOS will ask for Touch ID to use the key in the Keychain');
+    crx = await withSigningKey(keyPath => signCrx(unz, m.version, keyPath));
+    console.log(`signed CRX (verified CRX uploads): ${basename(crx)}, key from ${source === 'file' ? KEY_PATH : 'the Keychain'}`);
   } else if (process.env.REQUIRE_CRX) {
-    console.error(`REQUIRE_CRX: no signing key at ${KEY_PATH} (npm run crx-key)`); process.exit(1);
+    console.error(`REQUIRE_CRX: no signing key in the Keychain or at ${KEY_PATH} (npm run crx-key)`); process.exit(1);
   } else {
-    console.log(`not signed: no key at ${KEY_PATH} (ZIP only; npm run crx-key to create one)`);
+    console.log(`not signed: no key in the Keychain or at ${KEY_PATH} (ZIP only; npm run crx-key to create one)`);
   }
   const files = [zip, ...(crx ? [crx] : []), 'icons/icon-128.png', ...readdirSync('store-assets/screenshots').map(f => `store-assets/screenshots/${f}`),
     'store-assets/promo/promo-small.png', 'store-assets/promo/promo-marquee.png'];

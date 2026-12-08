@@ -18,6 +18,10 @@ so nobody has to rediscover them.
 | 2026-12-08 | 0.8.2+ | `npm run coverage` after the branch tests | 109 tests; 100 % lines, branches, functions of `src/lib` |
 | 2026-12-08 | 0.8.2+ | coverage control: gate without `test/branches.test.mjs` | exit 1, as expected |
 | 2026-12-08 | 0.8.2+ | `npm run ablate` | 13/13 caught |
+| 2026-12-08 | 0.8.2+ | Keychain probe: item with no trusted app vs default item, read by `security` | no-trust read blocked until the user answered a Touch ID dialog; default item read silently (so `-T ""` is required) |
+| 2026-12-08 | 0.8.2+ | 2048-bit key (1624 base64 chars) through `security -i` and back | identical, parses |
+| 2026-12-08 | 0.8.2+ | `REQUIRE_CRX=1 npm run kit` with the Keychain key | one Touch ID prompt; CRX3 header carries the printed public key (fp 6cdbe8b0…); no temp key left |
+| 2026-12-08 | 0.8.2+ | `npm run ablate` | 14/14 caught |
 | 2026-12-07 | 0.6.2 | `npm run e2e`, two consecutive runs | 39/39 both; no stray browsers |
 | 2026-12-07 | 0.6.2 | planted control `PLANT=async-listener` | 29/39 (10 red, as expected) |
 | 2026-12-07 | 0.6.2 | `npm run verify` | lint 0, types 0, guards pass, 73 unit tests, coverage 98.8 % lines / 82 % branches |
