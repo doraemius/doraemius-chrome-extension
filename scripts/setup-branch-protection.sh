@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # One-time repository setup by the maintainer (needs admin rights; uses the gh CLI's login).
 # Makes the three CI checks required on main, so no pull request merges without passing tests, guards and
-# the agentic review sign-off; turns on Dependabot alerts and security updates.
+# the agentic review sign-off (admins included); turns on Dependabot alerts and security updates.
 set -euo pipefail
 REPO="${1:-doraemius/doraemius-chrome-extension}"
 gh api -X PUT "repos/$REPO/branches/main/protection" --input - <<'JSON'
 {
   "required_status_checks": { "strict": true, "contexts": ["verify", "e2e", "Agentic review sign-off"] },
-  "enforce_admins": false,
+  "enforce_admins": true,
   "required_pull_request_reviews": null,
   "restrictions": null,
   "allow_force_pushes": false,
