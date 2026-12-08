@@ -5,10 +5,10 @@ Three layers. Each catches a different kind of defect; none replaces another.
 | Layer | Command | Runs | Catches |
 |---|---|---|---|
 | Static | `npm run lint`, `lint:docs`, `typecheck`, `check`, `deps`, `audit`, `runtime` | seconds | wrong API use, undefined names, async message listeners, any network API, extra permission, stale generated probe, unlisted/banned dependency, known vulnerability, unsupported Node |
-| Unit | `npm test` / `npm run coverage` | ~1 s, 95 tests | detection rules, scoring, text tools, redaction, guards (each with planted cases) |
+| Unit | `npm test` / `npm run coverage` | ~1 s, 110 tests | detection rules, scoring, text tools, redaction, guards (each with planted cases) |
 | End to end | `npm run e2e` | ~2 min, 44 checks | the real extension in Chrome for Testing: real side panel, real clicks, real downloads, clipboard, permissions, worker ↔ panel messages |
 
-`npm run verify` = lint, types, guards, dependency policy, unit with coverage gate (lines 95 %, branches 80 %, functions 90 % of `src/lib`).
+`npm run verify` = lint, types, guards, dependency policy, unit with coverage gate (100 % of lines, branches and functions of `src/lib`; a new branch needs a test before it can merge).
 CI (`.github/workflows/ci.yml`) runs `verify` + `npm audit` + runtime check, then `e2e`, on every pull request and push to main;
 `review.yml` runs the agentic review sign-off. Chrome for Testing comes from `npm run e2e:install` (built-in fetch, current Stable).
 
@@ -29,13 +29,13 @@ CI (`.github/workflows/ci.yml`) runs `verify` + `npm audit` + runtime check, the
 ## Proving the tests can fail (controls)
 - `PLANT=async-listener npm run e2e` rebuilds bug E1 in a throwaway copy: 10 checks must go red (last run: 29/39 on the 39-check suite).
 - Unit tests plant a beacon, an allow-marked WebSocket, and a host permission into the guards.
-- Coverage gate: setting lines to 100 % makes `npm run coverage` exit 1.
+- Coverage gate: running the gate without `test/branches.test.mjs` exits 1 (the gate is at 100 %, so any untested branch fails it).
 - Negative controls inside e2e: a model loaded before Analyze is **not** seen without "Watch from page load";
   NDJSON is never labelled (Chrome hides it); remote AI gets no AI info button.
 
 ## Ablation (does each rule have a test?)
 `npm run ablate` switches off one guarded rule at a time in a throwaway copy; a unit test must fail each time.
-13/13 caught on 2026-12-08. Details and the browser-level ablations: [ABLATION.md](ABLATION.md).
+14/14 caught on 2026-12-08. Details and the browser-level ablations: [ABLATION.md](ABLATION.md).
 
 ## Adding a test (TDD)
 1. Pure logic → add a failing `test(...)` to `test/core.test.mjs`, then fix.

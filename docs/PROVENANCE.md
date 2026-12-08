@@ -43,5 +43,5 @@ where something came from, treat it as unverified and say so.
   [phase0-market-scan.md](phase0-market-scan.md).
 
 ## The signing key
-Generated on the maintainer's machine by `npm run crx-key`; the private key never enters the repository, CI or
+Generated on the maintainer's machine by `npm run crx-key -- --keychain` on 2026-12-08 and kept in the macOS login Keychain (Touch ID on every use; fingerprint `6cdbe8b0b585d19edb1679abe3dfca3f4cb7eff5f9db8141960677679c82c65f`); the private key never enters the repository, CI or
 the Google account. Its public-key fingerprint is printed when it is created; write it down with the backup.

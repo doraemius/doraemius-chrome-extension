@@ -93,7 +93,7 @@ off for safety, so hooks are never installed silently). GitHub is the gate that 
 | `npm run hooks` | turn on the pre-commit and pre-push checks |
 | `npm run review -- <file>` | the review sign-off for your branch and pull request description |
 | `npm run ablate` | switch off each guarded rule; a test must notice ([docs/ABLATION.md](docs/ABLATION.md)) |
-| `npm run kit` / `npm run crx-key` | store upload kit (+ signed CRX when the key exists) / create the signing key once |
+| `npm run kit` / `npm run crx-key` | store upload kit (+ signed CRX when the key exists) / create the signing key once (`-- --keychain` on a Mac: Touch ID on every use) |
 | `npm run e2e` / `npm run shots` | end-to-end; `shots` also rewrites `store-assets/screenshots/` |
 | `npm run audit` / `npm run runtime` | known vulnerabilities and signatures / Node support window |
 | `npm run icons` | re-render `icons/` from `store-assets/src/icon.svg` |

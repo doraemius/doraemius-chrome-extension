@@ -3,7 +3,7 @@
 import { escapeHtml as e } from './format.js';
 import { scorePage } from './score.js';
 
-const fmtDate = iso => { try { return new Date(iso).toLocaleString(); } catch { return iso; } };
+const fmtDate = iso => new Date(iso).toLocaleString(); // an invalid date gives "Invalid Date", never throws
 
 function section(id, title, body, open = true) {
   return `<details class="sec" id="sec-${id}"${open ? ' open' : ''}><summary>${e(title)}</summary><div class="sec-body">${body}</div></details>`;

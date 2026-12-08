@@ -28,11 +28,12 @@ unnoticed when code is refactored.
 | `dependabot-scope` | the Dependabot exception covers version files only | Dependabot test |
 | `crx-key-check` | a CRX counts only if signed by our key | CRX signing test |
 | `key-outside-repo` | the signing key may not be inside the repository | CRX signing test |
+| `keychain-asks` | the Keychain copy of the key asks for Touch ID or a password on every read | Keychain test |
 | `doc-orphans` | every doc is linked from another doc | doc lint test |
 | `doc-anchors` | a link to `#section` must find that heading | doc lint test |
 | `permission-budget` | no optional permission beyond the budget | no-Tabs test |
 
-Last run (2026-12-08): **13/13 caught**, baseline passing.
+Last run (2026-12-08): **14/14 caught**, baseline passing.
 
 ## Browser-level ablations (end to end)
 Unit tests cannot see the side panel. These are run by hand when the related code changes:
@@ -40,7 +41,7 @@ Unit tests cannot see the side panel. These are run by hand when the related cod
 |---|---|---|
 | Async message listener (bug E1) | `PLANT=async-listener npm run e2e` | 10 checks red (last: 29/39 on the 39-check suite) |
 | Panel view state (bug E16) | remove the `view !== 'page'` guard in `src/sidepanel.js`, run `npm run e2e` | "History stays open…" red (3/3 runs before the fix) |
-| Coverage gate | set lines to 100 in the coverage script | `npm run coverage` exits 1 |
+| Coverage gate | run the gate without `test/branches.test.mjs` | `npm run coverage` exits 1 |
 
 ## When you add a rule
 1. Write its test first (it fails), then the rule (it passes).
