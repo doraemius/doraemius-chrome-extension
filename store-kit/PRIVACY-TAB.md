@@ -14,7 +14,10 @@
 
 **Remote code:** No, I am not using remote code.
 
-**Data usage:** the extension collects **none** of the listed data types. Tick the three certifications
+**Data usage:** Google counts data handled only on the device, so disclose it ([User Data FAQ #3](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq)).
+Tick **Website content** (Analyze reads the page), **Web history** (saved reports: address, title, time) and
+**User activity** (network requests seen by Analyze and Watch live). Leave the rest unticked. These match the
+privacy policy's "Data the extension handles" table. Tick the three certifications
 (they cover not selling data, not using it for unrelated purposes, and not using it for creditworthiness).
 
 **Privacy policy URL:** `https://doraemius.github.io/doraemius-chrome-extension/privacy`
