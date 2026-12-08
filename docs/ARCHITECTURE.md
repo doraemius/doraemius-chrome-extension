@@ -51,6 +51,7 @@ has already analyzed, the panel button asks for that one site's optional host pe
 | `scripts/check-runtime.mjs`, `cve-diff.mjs` | Node LTS window; which advisories a PR fixes | unit |
 | `scripts/check-release.mjs` | versions match, release note exists and is linked | unit |
 | `scripts/render-icons.mjs`, `fit-store-image.mjs`, `e2e/shots.mjs` | icons and 1280x800 screenshots, drawn by Chrome | manual look |
+| `scripts/build-review-kit.mjs` + `store-kit/` | store submission kit, packed-build smoke test, kit-vs-manifest check | unit + smoke |
 | `scripts/install-cft.mjs` | Chrome for Testing download with built-in fetch | e2e (CI) |
 | `.github/workflows/` | `ci.yml` (verify, e2e), `review.yml` (sign-off), `security.yml` (daily), `cve-label.yml` | first run on GitHub |
 

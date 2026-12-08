@@ -1,5 +1,7 @@
 # Chrome Web Store readiness
 
+The submission files themselves: [store-kit/](../store-kit/README.md) (`npm run kit`).
+
 Checked 2026-12-08 against Google's publisher docs (sources at the end). **✅** met and enforced or
 prepared in this repo · **🟡** partly, or prepared but not submitted · **⬜** to do · **👤** only the
 publisher account owner can do it.
@@ -12,15 +14,14 @@ publisher account owner can do it.
   `checkStore` in `scripts/check-manifest.mjs` (icon present, referenced files exist with exact case,
   name ≤ 75 and description ≤ 132 characters).
 - ✅ Package contains only `manifest.json`, `src/`, `icons/`, `LICENSE` (`npm run package`).
-- 🟡 Test the packed ZIP, not only the folder, before each upload (manual: unzip, Load unpacked, click the icon).
+- ✅ Packed ZIP smoke test (`npm run kit`: unzip, load in Chrome for Testing, service worker starts, panel renders the version). The icon click on a real site stays manual.
 
 ## Listing
 - ✅ Name: *Doraemius — Web & AI Security Checker*. Description (132): from `manifest.json`.
 - ✅ Screenshots 1280×800 (`store-assets/screenshots/`, `npm run shots`): trackers, hidden AI, scam signals,
   AI info. Store assets show no real third-party site, model or vendor names except as plain report evidence
   on demo pages.
-- ⬜ Small promo tile 440×280 (optional; items without one are shown after items with one). Marquee 1400×560
-  only needed to be featured.
+- ✅ Small promo tile 440×280 and marquee 1400×560 (`store-assets/promo/`, from `store-assets/src/promo-*.html`).
 - ⬜ Detailed description: first sentence says what it does; mention **at most five** brands or products;
   no keyword repetition (a word under 5 times); no testimonials; no "best", "#1" or award claims.
   Draft below.

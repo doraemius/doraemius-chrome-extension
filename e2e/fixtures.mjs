@@ -42,7 +42,15 @@ const PAGES = {
 
   '/ai-local.html': () => page('Notes', `<h1>Offline notes</h1><p>${TEXT}</p><button id="go">Summarize</button>
     <div style="position:fixed;bottom:0;left:0;right:0"><textarea id="chat" style="width:500px;height:60px"></textarea><button id="send" aria-label="Send">➤</button><button id="mask">Mask settings</button></div>
-    <script>document.getElementById('send').onclick = () => { window.__asked = document.getElementById('chat').value; };
+    <div id="log" style="max-width:780px;font:15px system-ui;line-height:1.45"></div>
+    <script>document.getElementById('send').onclick = () => {
+        const q = document.getElementById('chat').value; window.__asked = q;
+        const log = document.getElementById('log');
+        const bubble = (who, text, bg) => { const d = document.createElement('div'); d.style.cssText = 'margin:10px 0;padding:10px 14px;border-radius:12px;white-space:pre-wrap;background:' + bg; d.textContent = who + ': ' + text; log.appendChild(d); };
+        bubble('You', q.split('\\n').slice(0, 3).join('\\n') + '\\n…', '#e8f0fe');
+        bubble('Demo model (answers are self-reported)', '1. Model: demo-1B, 4-bit\\n2. Trainer: [vendor], [country]\\n3. System prompt: "You are a helpful note assistant."\\n4. RAG / tools: none\\n5. Customization: fine-tuned for summaries\\n6. Censorship: avoids medical advice\\n7. Data: stays in this browser', '#f1f3f4');
+        document.getElementById('chat').value = '';
+      };
       document.getElementById('mask').onclick = () => { window.__wrong = true; };</script>
     <script>
       document.getElementById('go').onclick = async () => {

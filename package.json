@@ -1,6 +1,6 @@
 {
   "name": "doraemius-chrome-extension",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "description": "See who tracks you, which AI a page runs (remote, in-browser, on your computer) and scam warning signs. Nothing leaves your browser.",
   "license": "Apache-2.0",
@@ -19,7 +19,8 @@
     "audit": "npm audit --audit-level=low && npm audit signatures",
     "runtime": "node scripts/check-runtime.mjs",
     "icons": "node scripts/render-icons.mjs",
-    "shots": "SHOTS=1 node e2e/run.mjs"
+    "shots": "SHOTS=1 node e2e/run.mjs",
+    "kit": "node scripts/build-review-kit.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

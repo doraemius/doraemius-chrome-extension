@@ -715,3 +715,30 @@ test('old saved tab reports in History render a short note instead of failing', 
   const html = renderReport({ kind: 'tabs', title: 'Tab report', generatedAt: '2026-12-07T00:00:00Z', data: {} }, { interactive: true });
   assert.match(html, /no longer/);
 });
+
+// --- store review kit (scripts/build-review-kit.mjs) ---
+test('review kit text matches the manifest; drift in name, summary or permissions is caught', async () => {
+  const { kitProblems } = await import('../scripts/build-review-kit.mjs');
+  const fs = await import('node:fs');
+  const m = JSON.parse(fs.readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
+  const root = new URL('..', import.meta.url).pathname;
+  assert.deepEqual(kitProblems(m, root), []);
+  assert.match(kitProblems({ ...m, name: 'Other name' }, root).join(), /LISTING.md.*name/);
+  assert.match(kitProblems({ ...m, description: 'Other summary' }, root).join(), /LISTING.md.*summary/);
+  assert.match(kitProblems({ ...m, permissions: [...m.permissions, 'downloads'] }, root).join(), /PRIVACY-TAB.md.*downloads/);
+  assert.match(kitProblems({ ...m, permissions: m.permissions.filter(p => p !== 'storage') }, root).join(), /PRIVACY-TAB.md.*storage.*not in the manifest/);
+});
+
+// --- AI sites by region (user-supplied list, 2026-12-08; addresses checked by HTTP the same day) ---
+test('AI sites: chat apps and AI gateways worldwide are recognized as AI services', () => {
+  const hosts = ['chat.deepseek.com', 'www.deepseek.com', 'chat.qwen.ai', 'kimi.moonshot.cn', 'www.kimi.com', 'www.kimi.ai',
+    'www.doubao.com', 'yiyan.baidu.com', 'wenxin.baidu.com', 'chatglm.cn', 'hailuoai.com', 'yuanbao.tencent.com', 'yuewen.cn',
+    'chat.mistral.ai', 'www.luzia.com', 'langdock.com', 'swissgpt.ch', 'ai.rakuten.co.jp', 'elyza.ai', 'sakana.ai',
+    'plamo.preferredai.jp', 'rinna.co.jp', 'clova-x.naver.com', 'wrtn.ai', 'exaone.ai', 'console.upstage.ai',
+    'openrouter.ai', 'www.together.ai', 'fireworks.ai', 'groq.com', 'poe.com', 'fal.ai', 'www.requesty.ai', 'www.litellm.ai',
+    'portkey.ai', 'www.siliconflow.cn', 'www.siliconflow.com'];
+  const missed = hosts.filter(h => !analyzeNetwork({ url: `https://${h}/`, requests: [], resources: [] }).aiSite);
+  assert.deepEqual(missed, []);
+  assert.equal(analyzeNetwork({ url: 'https://www.baidu.com/', requests: [], resources: [] }).aiSite, null, 'plain Baidu search is not an AI site');
+  assert.equal(analyzeNetwork({ url: 'https://www.tencent.com/', requests: [], resources: [] }).aiSite, null);
+});
