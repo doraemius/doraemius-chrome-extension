@@ -24,5 +24,9 @@ A package that fails *track record* goes in `banned` in `deps-policy.json` with 
 Current ban list entries for past incidents (event-stream, ua-parser-js, colors, faker, node-ipc) come from
 widely reported npm supply-chain incidents; links to the advisories still to be added.
 
+## Dependabot pull requests
+Version bumps by Dependabot need no footer (docs/review/README.md); merge them when `verify` and `e2e` are
+green. A *new* package never arrives this way: it always comes through a person's pull request and this review.
+
 ## Evidence for the footer
 `dependency | done | npm run deps + npm run audit pass; <pkg>: reason, maintainers, last release, transitive count`

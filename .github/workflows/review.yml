@@ -28,7 +28,9 @@ jobs:
           git diff --name-only "$BASE"...HEAD > "$RUNNER_TEMP/files.txt"
           cat "$RUNNER_TEMP/files.txt"
       - name: sign-off
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
           git show "${{ github.event.pull_request.base.sha }}:scripts/check-review.mjs" > "$RUNNER_TEMP/check-review.mjs" 2>/dev/null || cp scripts/check-review.mjs "$RUNNER_TEMP/check-review.mjs"
-          node "$RUNNER_TEMP/check-review.mjs" --body-file "$RUNNER_TEMP/body.md" --files-file "$RUNNER_TEMP/files.txt" \
+          node "$RUNNER_TEMP/check-review.mjs" --body-file "$RUNNER_TEMP/body.md" --files-file "$RUNNER_TEMP/files.txt" --author "$AUTHOR" \
             ${{ contains(github.event.pull_request.labels.*.name, 'cve-fix') && '--cve-fix' || '' }}

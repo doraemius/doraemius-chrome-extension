@@ -19,7 +19,8 @@ When the daily watch finds something, it opens (or comments on) one issue labell
    `npm update <pkg>`, in a branch named `cve/<advisory>`; add the `cve-fix` label yourself.
 2. Runtime: change `.nvmrc` to the current LTS major and `engines.node` in `package.json`; run everything.
 3. Run `npm run verify`, `npm run audit`, `npm run e2e`.
-4. Footer: only `cve`, `test` (and `dependency` if packages changed) are required for a `cve-fix` pull request:
+4. Dependabot's own pull requests need no footer (version files only); a person's CVE pull request does.
+   Footer: only `cve`, `test` (and `dependency` if packages changed) are required for a `cve-fix` pull request:
 
 ```markdown
 <!-- agentic-review -->
