@@ -40,7 +40,7 @@ Unit tests cannot see the side panel. These are run by hand when the related cod
 |---|---|---|
 | Async message listener (bug E1) | `PLANT=async-listener npm run e2e` | 10 checks red (last: 29/39 on the 39-check suite) |
 | Panel view state (bug E16) | remove the `view !== 'page'` guard in `src/sidepanel.js`, run `npm run e2e` | "History stays open…" red (3/3 runs before the fix) |
-| Coverage gate | set lines to 100 in the coverage script | `npm run coverage` exits 1 |
+| Coverage gate | run the gate without `test/branches.test.mjs` | `npm run coverage` exits 1 |
 
 ## When you add a rule
 1. Write its test first (it fails), then the rule (it passes).

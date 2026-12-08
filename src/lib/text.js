@@ -81,7 +81,7 @@ export function keywords(text, k = 12) {
     const isBigram = w.includes(' ');
     if (isBigram && f < 2) continue;
     const parts = w.split(' ');
-    const id = parts.reduce((a, p) => a + (idf.get(p) || 0), 0) / parts.length;
+    const id = parts.reduce((a, p) => a + idf.get(p), 0) / parts.length;
     scored.push({ term: w, count: f, score: f * id * (isBigram ? 1.5 : 1) });
   }
   scored.sort((a, b) => b.score - a.score || a.term.localeCompare(b.term));
@@ -114,7 +114,7 @@ export function summarize(text, k = 6) {
   const tf = new Map();
   for (const c of cand) for (const w of c.toks) tf.set(w, (tf.get(w) || 0) + 1);
   for (const c of cand) {
-    const sum = c.toks.reduce((a, w) => a + (tf.get(w) || 0) * (idf.get(w) || 0), 0);
+    const sum = c.toks.reduce((a, w) => a + tf.get(w) * idf.get(w), 0);
     const lead = c.i < 3 ? 0.15 : 0;
     c.score = sum / Math.sqrt(Math.max(c.toks.length, 1)) * (1 + lead);
   }
@@ -130,7 +130,6 @@ export function summarize(text, k = 6) {
 
 function syllables(word) {
   const w = word.toLowerCase().replace(/[^a-z]/g, '');
-  if (!w) return 0;
   if (w.length <= 3) return 1;
   const groups = w.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '').replace(/^y/, '').match(/[aeiouy]{1,2}/g);
   return Math.max(1, groups ? groups.length : 1);
@@ -141,12 +140,12 @@ export function readability(text) {
   const sents = sentences(text);
   const cjk = cjkRatio(text) > 0.3;
   if (cjk) {
-    const chars = (text.match(CJK_GLOBAL) || []).length;
+    const chars = /** @type {RegExpMatchArray} */ (text.match(CJK_GLOBAL)).length; // cjk > 0.3 guarantees a match
     return {
       script: 'cjk',
       characters: chars,
       sentences: sents.length,
-      charsPerSentence: sents.length ? +(chars / sents.length).toFixed(1) : 0,
+      charsPerSentence: +(chars / sents.length).toFixed(1), // non-blank text has at least one sentence
       readingMinutes: +(chars / 400).toFixed(1),
     };
   }
