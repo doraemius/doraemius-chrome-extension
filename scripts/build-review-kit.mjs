@@ -5,8 +5,8 @@
 // Usage: npm run kit   (REQUIRE_CRX=1 fails when the key is missing)
 import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, mkdtempSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { join, basename } from 'node:path';
+import { createHash, createPublicKey } from 'node:crypto';
+import { join, basename, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { KEY_PATH, keyPathProblem, crxSignedBy, publicKeyDer, keySource, withSigningKey } from './crx.mjs';
 
@@ -21,8 +21,11 @@ async function signCrx(unz, version, keyPath) {
     '--no-first-run', '--no-default-browser-check'], { stdio: 'pipe', timeout: 60000 });
   const crx = `${src}.crx`;
   if (!crxSignedBy(readFileSync(crx), publicKeyDer(keyPath))) throw new Error(`${crx} is not a CRX3 signed by the signing key`);
+  // The public key (PEM, SubjectPublicKeyInfo) for Package → Verified CRX uploads → Opt in. Public; safe to share.
+  writeFileSync(join(dir, PUBLIC_KEY_FILE), createPublicKey({ key: publicKeyDer(keyPath), format: 'der', type: 'spki' }).export({ type: 'spki', format: 'pem' }));
   return crx;
 }
+const PUBLIC_KEY_FILE = 'doraemius-signing-public-key.pem';
 
 /** @param {any} m manifest  @param {string} root repo root  @returns {string[]} */
 export function kitProblems(m, root) {
@@ -87,7 +90,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   } else {
     console.log(`not signed: no key in the Keychain or at ${KEY_PATH} (ZIP only; npm run crx-key to create one)`);
   }
-  const files = [zip, ...(crx ? [crx] : []), 'icons/icon-128.png', ...readdirSync('store-assets/screenshots').map(f => `store-assets/screenshots/${f}`),
+  const files = [zip, ...(crx ? [crx, join(dirname(crx), PUBLIC_KEY_FILE)] : []), 'icons/icon-128.png', ...readdirSync('store-assets/screenshots').map(f => `store-assets/screenshots/${f}`),
     'store-assets/promo/promo-small.png', 'store-assets/promo/promo-marquee.png'];
   for (const f of files) copyFileSync(f, join(out, basename(f)));
   for (const f of readdirSync('store-kit')) writeFileSync(join(out, f), readFileSync(join('store-kit', f), 'utf8').replaceAll('<version>', m.version));
