@@ -404,3 +404,23 @@ test('signals: script-injected ad frames found from the request log (seen: wnacg
   const f = s.findings.find(x => x.title === 'Ad frames loaded through click redirects');
   assert.ok(f && f.evidence.length === 2, JSON.stringify(f));
 });
+
+test('trackers: HAR regression (operator ad-heavy captures 2026-12-07) — added vendors are known', () => {
+  const hosts = ['ssb-global.smartadserver.com', 'rp.liadm.com', 'id5-sync.com', 'tlx.3lift.com', 'cdn.confiant-integrations.net', 'tagan.adlightning.com',
+    'cdn.getblueshift.com', 'cdn.sift.com', 'c.riskified.com', 'avivid.likr.tw', 'auto-load-balancer.likr.com.tw', 'tmz.disqus.com'];
+  const r = analyzeTrackers({ url: 'https://news.example/', scripts: [], resources: hosts.map(h => `https://${h}/x`) });
+  assert.equal(r.counts.known, 11, r.trackers.map(t => t.name).join(', '));
+});
+
+test('signals: legit header-bidding ad frames do not trigger ad-redirect frame rule (seen: slickdeals)', () => {
+  const s = analyzeSignals(base({ requests: ['https://acdn.adnxs.com/dmp/async_usersync.html', 'https://u.openx.net/w/1.0/pd?ph=1', 'https://eus.rubiconproject.com/usync.html',
+    'https://ads.pubmatic.com/AdServer/js/user_sync.html?p=1', 'https://gum.criteo.com/syncframe?topUrl=slickdeals.net'].map(url => ({ url, type: 'iframe' })) }));
+  assert.equal(s.counts.high + s.counts.medium, 0, titles(s).join('; '));
+});
+
+test('signals: WalletConnect noted at info level (seen: chinatimes)', () => {
+  const s = analyzeSignals(base({ requests: [{ url: 'https://explorer-api.walletconnect.com/v3/wallets' }, { url: 'https://verify.walletconnect.com/x', type: 'iframe' }] }));
+  const f = s.findings.find(x => x.title.startsWith('Crypto wallet'));
+  assert.ok(f && f.severity === 'info');
+  assert.equal(analyzeSignals(base({ requests: [{ url: 'https://notwalletconnect.com.evil.test/x' }] })).findings.filter(x => x.title.startsWith('Crypto')).length, 0);
+});

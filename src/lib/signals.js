@@ -123,6 +123,12 @@ export function analyzeSignals(snap) {
   if (adFrames.size) add('medium', 'Ad frames loaded through click redirects',
     'Frames from ad or click-tracking servers were loaded into this page.', [...adFrames].map(([h, w]) => `${h} — ${w}`));
 
+  // 6c. Crypto wallet connection libraries (wallet prompts are how drainers work).
+  const wallet = [...new Set((snap.requests || []).concat((snap.scripts || []).map(x => ({ url: x.src || '' })))
+    .map(r => parse(r.url)?.hostname).filter(h => h && /(^|\.)(walletconnect\.(com|org)|web3modal\.(com|org)|reown\.com)$/.test(h)))];
+  if (wallet.length) add('info', 'Crypto wallet connection library loaded',
+    'This page loads a library that can ask to connect your crypto wallet. Only approve wallet requests on sites you trust.', wallet);
+
   // 7. Auto-redirect.
   if ((snap.metaRefresh || []).some(c => /url=/i.test(c))) add('medium', 'Automatic redirect', 'The page redirects itself after loading (meta refresh).', snap.metaRefresh);
 
