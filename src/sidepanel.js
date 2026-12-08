@@ -184,10 +184,7 @@ function showSnapshot(tabId, snap) {
   const report = buildPageReport(snap);
   show(report);
   updateBadge(tabId, report);
-  const n = report.data.privacy.counts.known;
-  const ai = report.data.network.ai.filter(a => a.kind === 'direct AI API call').length;
-  const high = report.data.signals.counts.high;
-  setStatus(`Report ready${n ? ` · ${n} known tracker${n === 1 ? '' : 's'}` : ''}${ai ? ` · ${ai} direct AI service call${ai === 1 ? '' : 's'}` : ''}${high ? ` · ${high} high-risk signal${high === 1 ? '' : 's'}` : ''}.`);
+  setStatus(''); // the scorecard says it all
   saveRecent(report);
 }
 
@@ -355,6 +352,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, info) => {
 });
 
 // The background usually has a fresh snapshot by the time the panel opens.
+document.getElementById('ver').textContent = 'Version ' + chrome.runtime.getManifest().version;
 refreshActiveId();
 loadActiveSnapshot().then(ok => { if (!ok) setStatus(NEED_CLICK); });
 

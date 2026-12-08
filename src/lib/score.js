@@ -6,11 +6,11 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export function scorePage(d) {
   const cats = [];
   const k = d.privacy.counts.known;
-  cats.push({ id: 'privacy', label: 'Trackers', level: k >= 10 ? 'red' : k ? 'yellow' : 'green', text: k ? plural(k, 'known tracker') : 'no known trackers' });
+  cats.push({ id: 'privacy', label: 'Trackers', level: k >= 10 ? 'red' : k ? 'yellow' : 'green', text: k ? plural(k, 'known tracker') : 'no known trackers', count: k });
 
   const sg = d.signals;
   if (sg) cats.push({ id: 'signals', label: 'Signals', level: sg.counts.high ? 'red' : sg.counts.medium ? 'yellow' : 'green',
-    text: sg.counts.high || sg.counts.medium ? [sg.counts.high && `${sg.counts.high} high`, sg.counts.medium && `${sg.counts.medium} medium`].filter(Boolean).join(' · ') + ' signals' : 'no suspicious signals' });
+    text: sg.counts.high || sg.counts.medium ? [sg.counts.high && `${sg.counts.high} high`, sg.counts.medium && `${sg.counts.medium} medium`].filter(Boolean).join(' · ') + ' signals' : 'no suspicious signals', count: sg.counts.high + sg.counts.medium });
 
   const n = d.network;
   if (n) {
@@ -27,10 +27,10 @@ export function scorePage(d) {
     if (looking.length) { level = 'yellow'; text = `${plural(looking.length, 'AI-looking endpoint')}`; }
     if (direct.length) { level = 'yellow'; text = `calls ${direct.map(a => a.name).join(', ')} directly`; }
     if (secret) { level = 'red'; text = 'possible secret API key in page script'; }
-    cats.push({ id: 'network', label: 'AI', level, text });
+    cats.push({ id: 'network', label: 'AI', level, text, count: direct.length + looking.length + widgets.length });
 
     const t = n.counts.thirdPartyHosts;
-    cats.push({ id: 'network', label: 'Third parties', level: t > 20 ? 'red' : t > 5 ? 'yellow' : 'green', text: plural(t, 'third-party host') });
+    cats.push({ id: 'network', label: 'Third parties', level: t > 20 ? 'red' : t > 5 ? 'yellow' : 'green', text: plural(t, 'third-party host'), count: t });
   }
   const overall = cats.reduce((w, c) => RANK[c.level] > RANK[w] ? c.level : w, 'green');
   const summary = cats.filter(c => c.level !== 'green').map(c => c.text);

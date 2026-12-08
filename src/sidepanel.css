@@ -1,6 +1,9 @@
 body { padding: 0 12px 48px; }
-.bar { position: sticky; top: 0; display: flex; gap: 6px; padding: 10px 0; background: var(--bg, #fff); border-bottom: 1px solid #8883; z-index: 1; flex-wrap: wrap; }
-.status { margin: 6px 0; font-size: 12px; color: #6b7080; min-height: 1em; }
+.bar { position: sticky; top: 0; display: flex; gap: 6px; padding: 10px 0; background: var(--bg, #fff); border-bottom: 1px solid #8883; z-index: 1; flex-wrap: nowrap; }
+.bar button { flex: 1 1 0; white-space: nowrap; }
+.ver { margin: 4px 0 0; font-size: 11px; color: #6b7080; }
+.status { margin: 6px 0; font-size: 12px; color: #6b7080; }
+.status:empty { display: none; }
 .status.error { color: inherit; background: #f1f3f4; border-left: 3px solid #5f6368; padding: 6px 10px; border-radius: 4px; }
 .foot { position: fixed; bottom: 0; left: 0; right: 0; display: flex; justify-content: space-between; padding: 6px 12px; font-size: 11px; background: inherit; border-top: 1px solid #8883; }
 .recent li { margin-bottom: 6px; }

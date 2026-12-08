@@ -79,7 +79,7 @@ export function networkBlock(n, { interactive = false, watching = false } = {}) 
 
 export function scoreBlock(d, { interactive = false } = {}) {
   const s = scorePage(d);
-  const dot = c => `<span class="dot dot-${c.level}" aria-hidden="true"></span>`;
+  const dot = c => c.level !== 'green' && c.count ? `<span class="dot dot-${c.level} dot-n" aria-hidden="true">${c.count > 99 ? '99+' : c.count}</span>` : `<span class="dot dot-${c.level}" aria-hidden="true"></span>`;
   const item = c => interactive
     ? `<a href="#" class="sc" data-act="goto" data-sec="${c.id}" title="${e(c.text)}">${dot(c)}${e(c.label)}</a>`
     : `<span class="sc" title="${e(c.text)}">${dot(c)}${e(c.label)}</span>`;
