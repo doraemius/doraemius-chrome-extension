@@ -269,7 +269,10 @@ export function analyzeNetwork(snap) {
     if (/event-stream|x-ndjson|jsonl/.test(ct)) addAi(/x-ndjson/.test(ct) ? 'streamed NDJSON reply (Ollama-style)' : 'streamed text reply', 'streamed reply', ev);
     else if (q.recv >= 2500 && q.size > 0 && q.size < 2e6 && /text\/plain|json|^$/.test(ct)) addAi('slow-streaming small reply', 'streamed reply', ev);
     // Ollama / OpenAI-compatible path shapes on ANY host (a local engine behind a custom name).
-    const sig = /^\/api\/(generate|tags|pull|ps|show|embed|embeddings)\b/.test(u.pathname) || (/^\/api\/chat\b/.test(u.pathname) && /x-ndjson/.test(ct));
+    // Chrome reports content type only for some types (event-stream yes, NDJSON no), so a slow trickle of
+    // small data also counts as streaming.
+    const slowSmall = q.recv >= 2500 && q.size > 0 && q.size < 2e6;
+    const sig = /^\/api\/(generate|tags|pull|ps|show|embed|embeddings)\b/.test(u.pathname) || (/^\/api\/chat\b/.test(u.pathname) && (/x-ndjson/.test(ct) || slowSmall));
     if (sig && !localAiEngine(q.url)) addAi('Ollama-style API under another name', 'local AI engine', `${u.host}${u.pathname.slice(0, 30)}`);
   }
   // Big binary downloads, whatever they are called (renamed / chunked model shards).

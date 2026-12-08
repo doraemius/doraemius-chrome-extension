@@ -213,7 +213,11 @@ export function askPageAi(prompt) {
   const label = b => ((b.getAttribute('aria-label') || '') + ' ' + (b.title || '') + ' ' + (b.innerText || '')).trim();
   const send = [...document.querySelectorAll('button, [role="button"]')]
     .filter(b => !b.disabled && b.getClientRects().length && (/\b(send|submit)\b|发送|送信|傳送/i.test(label(b)) || (b.type === 'submit' && box.form && b.form === box.form)))
-    .map(b => { const r = b.getBoundingClientRect(); return { b, d: Math.hypot(r.left - br.right, r.top - br.bottom) }; })
+    .map(b => { // gap between the two boxes (0 when touching or overlapping)
+      const r = b.getBoundingClientRect();
+      const dx = Math.max(0, r.left - br.right, br.left - r.right), dy = Math.max(0, r.top - br.bottom, br.top - r.bottom);
+      return { b, d: Math.hypot(dx, dy) };
+    })
     .filter(x => x.d < 400)
     .sort((x, y) => x.d - y.d)[0]?.b;
   setTimeout(() => {

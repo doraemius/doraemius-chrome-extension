@@ -621,3 +621,9 @@ test('AI interview prompt covers the requested topics', async () => {
   const { AI_INTERVIEW_PROMPT: p } = await import('../src/lib/ai-interview.js');
   for (const w of ['Trainer', 'country', 'System prompt', 'RAG', 'fine-tuning', 'Censorship']) assert.ok(p.includes(w), w);
 });
+
+test('panel message listener is not async (a returned promise would answer background exec messages with nothing)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/sidepanel.js', import.meta.url), 'utf8');
+  assert.ok(!/onMessage\.addListener\(\s*async/.test(src));
+});

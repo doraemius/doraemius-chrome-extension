@@ -223,7 +223,11 @@ async function runPageReport() {
   }
 }
 
-chrome.runtime.onMessage.addListener(async msg => {
+// Must NOT be an async function: Chrome treats a returned promise as "this listener answers", and an
+// async listener here would answer the background's exec messages with nothing whenever a second panel
+// (another window) is open. Handle the message, return nothing.
+chrome.runtime.onMessage.addListener(msg => { onPanelMessage(msg); });
+async function onPanelMessage(msg) {
   if (msg?.type === 'snapshot') {
     const tab = await activeTab();
     if (!tab || tab.id !== msg.tabId) return;
@@ -233,7 +237,7 @@ chrome.runtime.onMessage.addListener(async msg => {
     const tab = await activeTab();
     if (tab && tab.id === msg.tabId) setStatus(explain(msg.error), true);
   }
-});
+}
 
 async function runTabReport() {
   const granted = await chrome.permissions.request({ permissions: ['tabs'] });
@@ -359,8 +363,17 @@ $('btn-tabs').addEventListener('click', runTabReport);
 $('btn-recent').addEventListener('click', showRecent);
 
 // When the user switches tabs, the old report no longer matches the page.
-chrome.tabs.onActivated.addListener(() => {
+chrome.tabs.onActivated.addListener(async ({ tabId }) => {
   refreshActiveId();
+  // A tab the watched page opened itself (pop-up / pop-under) jumped to the front: keep the report and keep
+  // watching, otherwise the "new tab opened" finding would be thrown away with it.
+  if (watchTimer && currentTabId != null) {
+    const t = await chrome.tabs.get(tabId).catch(() => null);
+    if (t && t.openerTabId === currentTabId) {
+      setStatus('The analyzed page opened a new tab and Chrome switched to it. This report is still for the analyzed page.');
+      return;
+    }
+  }
   if (watchTimer) stopWatch();
   loadActiveSnapshot().then(ok => { if (!ok && current && current.kind === 'page') clearStale(NEED_CLICK); });
 });
@@ -378,7 +391,8 @@ chrome.tabs.onUpdated.addListener(async (tabId, info) => {
   const tab = await activeTab();
   if (!tab || tab.id !== tabId) return;
   chrome.storage.session.remove(`snap:${tabId}`).catch(() => {});
-  if (!(current && current.kind === 'page')) return;
+  // Only the tab this report is about matters (a pop-up loading in front must not replace the report).
+  if (!(current && current.kind === 'page') || tabId !== currentTabId) return;
   // Single-page apps (claude.ai, Gmail…) change the address without leaving the page; Chrome's access often
   // survives that. Re-read the page; only clear the report if access is really gone.
   const wasWatching = !!watchTimer;
