@@ -10,8 +10,11 @@ Thanks for helping. The short version: **test first, keep the promises, keep it 
    - Anything in the browser (panel, worker, page reading, permissions): `e2e/run.mjs` plus a local
      fixture page in `e2e/fixtures.mjs`, run `npm run e2e`.
 4. **Green:** smallest change that passes.
-5. **Refactor**, then `npm run verify` (and `npm run e2e` when relevant).
-6. Open a pull request and fill the **review footer** (docs/review/README.md). CI runs every gate; the
+5. **Refactor**, then `npm run verify` (and `npm run e2e` when relevant). With `npm run hooks` on, verify runs
+   before each commit and verify + ablation before each push. New rule or guard: add it to `npm run ablate`
+   (docs/ABLATION.md).
+6. Write the description with the **review footer** (docs/review/README.md), check it with
+   `npm run review -- <file>`, then open the pull request. CI runs every gate; the
    *Agentic review sign-off* check must be green. All three checks, plus one approving review from a
    maintainer, are required to merge.
 
@@ -19,12 +22,14 @@ Thanks for helping. The short version: **test first, keep the promises, keep it 
 | Gate | Command | Fails when |
 |---|---|---|
 | Lint | `npm run lint` | ESLint (strict flat config), incl. no `async` onMessage listener |
+| Doc lint | `npm run lint:docs` | broken link or anchor, unclosed code fence, missing or second H1, trailing space, tab, no final newline, uneven table, doc nothing links to |
 | Types | `npm run typecheck` | TypeScript checks the JavaScript (`checkJs`) |
 | Privacy guards | `npm run check` | network API, extra permission, runtime dependency, stale probe build |
 | Dependencies | `npm run deps`, `npm run audit` | package not on `deps-policy.json`, banned, runtime dependency, known vulnerability, bad signature |
 | Runtime | `npm run runtime` | `.nvmrc` Node line is not LTS or within 90 days of end of life |
 | Unit + coverage | `npm run coverage` | a test fails, or `src/lib` lines < 95 %, branches < 80 %, functions < 90 % |
 | End to end | `npm run e2e` | any of the feature checks in `e2e/run.mjs` fails |
+| Ablation | `npm run ablate` | switching off a guarded rule makes no test fail |
 
 Coverage counts `src/lib` only. Browser-side files (`background.js`, `sidepanel.js`, `content/`) are
 covered by the end-to-end checks, listed by feature in docs/FEATURES.md.

@@ -58,5 +58,8 @@ did not run. An honest `incomplete` or `failing` is better than a wrong `done`; 
 and a human decides.
 
 ## Required checks (branch protection, set once by the maintainer)
-`verify`, `e2e`, `Agentic review sign-off`. With these required, no pull request can merge with a failing
-test, a failing guard, or an unsigned review. Setup: `scripts/setup-branch-protection.sh`.
+`verify`, `e2e`, `Agentic review sign-off`, plus one human approval. With these required, no pull request can
+merge with a failing test, a failing guard, an unsigned review, or without a person's approval, admins
+included. Setup: `scripts/setup-branch-protection.sh`.
+
+**Before you push:** `npm run review -- <your-description.md>` runs the same sign-off on your machine.

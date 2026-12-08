@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs before every push (enable once with: npm run hooks).
+# verify, then ablation (every guarded rule must still be caught by a test).
+# The end-to-end suite (~2 min) is left to CI; run it yourself with npm run e2e for browser changes.
+npm run -s verify && npm run -s ablate || { echo "pre-push: stopped (see above)"; exit 1; }

@@ -18,6 +18,7 @@ With a version manager: `nvm install && nvm use` (reads `.nvmrc`).
 git clone https://github.com/doraemius/doraemius-chrome-extension.git
 cd doraemius-chrome-extension
 npm ci --ignore-scripts      # development tools only (deps-policy.json); the extension ships with none
+npm run hooks                # once: checks run on your machine before each commit and push (below)
 ```
 Ready when: `npm run verify` ends without errors (lint, types, privacy guards, dependency policy, unit tests
 and coverage).
@@ -40,18 +41,59 @@ site, click it. Ready when: the side panel shows a scorecard and the badge shows
 3. [docs/FEATURES.md](docs/FEATURES.md) and [docs/DESIGN.md](docs/DESIGN.md): what exists and the UI rules.
 4. [docs/TESTING.md](docs/TESTING.md): which test layer to use.
 5. [docs/review/README.md](docs/review/README.md): reviews your pull request needs and the review footer.
-6. Agents also: [AGENTS.md](AGENTS.md).
+6. [docs/WORKFLOW.md](docs/WORKFLOW.md): who does what, from idea to store.
+7. Agents also: [AGENTS.md](AGENTS.md).
 
 ## 6. Your first change
-Branch → failing test → fix → `npm run verify` (+ `npm run e2e` if it touches the browser) → pull request with
-the review footer filled in. CI runs `verify`, `e2e` and the **Agentic review sign-off**; all three must be green.
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+Branch → failing test → fix → `npm run verify` (+ `npm run e2e` if it touches the browser) → write the pull
+request description and check it with `npm run review -- <file>` → open the pull request. CI runs `verify`,
+`e2e` and the **Agentic review sign-off**; all three must be green, and a maintainer approves.
+The whole path, with who does what: [docs/WORKFLOW.md](docs/WORKFLOW.md). Details: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## 7. Reviews your pull request needs
+Every pull request ends with a **review footer**: one row per review that your changed files require. The
+*Agentic review sign-off* check reads it and stays red until every required row is `done` with real evidence.
+
+| You changed | Reviews required |
+|---|---|
+| `manifest.json`, `src/background.js`, `src/content/**` | arch, feature, privacy, test |
+| styles, HTML, `render.js`, `badge.js`, store images | design, feature, test |
+| other `src/**` | feature, test |
+| privacy guards, `docs/privacy.md`, `docs/PROMISES.md` | privacy, test |
+| `package.json`, lockfile, `.nvmrc`, `deps-policy.json` | dependency, test |
+| tests only | test |
+| `.github/**`, other `scripts/**` | arch, test |
+| anything | docs |
+
+Each review has a short checklist in [docs/review/](docs/review/README.md): run it, then write what you ran and
+the numbers as evidence. `test`, `privacy` and `cve` can never be marked `omitted`. Template text in `<...>`
+never counts. Example row: `| test | done | new test X red then green; unit 94/94; e2e 44/44 |`.
+
+Then a maintainer approves (someone other than the last pusher; a new push cancels the approval) and merges.
+Check the footer on your machine first: `npm run review -- <your-description.md>`.
+
+## What runs where
+| Check | Your machine | GitHub (required to merge) |
+|---|---|---|
+| lint, doc lint, types, privacy guards, dependency policy, unit tests + coverage (`verify`, ~3 s) | before each commit (hook) | yes |
+| ablation: each guarded rule still caught by a test (`ablate`, ~15 s) | before each push (hook) | via the unit test that keeps the list current |
+| end to end in Chrome (`e2e`, ~2 min) | run it yourself for browser changes | yes |
+| review footer (`review`) | `npm run review -- <description.md>` | yes |
+| human approval | — | yes |
+
+Hooks can be skipped with `--no-verify`, and a fresh clone has none until `npm run hooks` (npm install scripts are
+off for safety, so hooks are never installed silently). GitHub is the gate that cannot be skipped.
 
 ## Command reference
 | Command | Does |
 |---|---|
 | `npm run verify` | lint, types, guards, dependency policy, release consistency, unit tests + coverage |
 | `npm test` | unit tests only (fast) |
+| `npm run lint:docs` | doc lint for every Markdown file |
+| `npm run hooks` | turn on the pre-commit and pre-push checks |
+| `npm run review -- <file>` | the review sign-off for your branch and pull request description |
+| `npm run ablate` | switch off each guarded rule; a test must notice ([docs/ABLATION.md](docs/ABLATION.md)) |
+| `npm run kit` / `npm run crx-key` | store upload kit (+ signed CRX when the key exists) / create the signing key once |
 | `npm run e2e` / `npm run shots` | end-to-end; `shots` also rewrites `store-assets/screenshots/` |
 | `npm run audit` / `npm run runtime` | known vulnerabilities and signatures / Node support window |
 | `npm run icons` | re-render `icons/` from `store-assets/src/icon.svg` |

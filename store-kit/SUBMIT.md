@@ -11,15 +11,15 @@ Before: `npm run kit` passes, and you have the files in `dist/review-kit/`.
 
 ## Each upload
 1. Dashboard → **Add new item** (first time) or the item → **Package → Upload new package**:
-   `dist/review-kit/doraemius-<version>.zip`.
+   `dist/review-kit/doraemius-<version>.zip`, or `doraemius-<version>.crx` once the item is opted in to
+   Verified CRX uploads (then only the signed CRX is accepted; see docs/RELEASE.md, "Signing key").
 2. **Store listing** tab: paste from [LISTING.md](LISTING.md); upload the icon, 4 screenshots, small promo tile
    (and marquee tile if you want to be eligible for it).
 3. **Privacy** tab: paste from [PRIVACY-TAB.md](PRIVACY-TAB.md). Every permission in the manifest needs a
    justification; the kit's copy is checked against the manifest.
 4. **Distribution**: Public; all regions; free.
-5. Reviewer test notes: paste [REVIEWER-NOTES.md](REVIEWER-NOTES.md) where the dashboard allows notes for the
-   review team; if there is no such field, keep it ready for an appeal or a support reply. (Whether the dashboard
-   has a test-instructions field was not checked.)
+5. **Access → Test instructions**: paste [REVIEWER-NOTES.md](REVIEWER-NOTES.md) into *Additional instructions*;
+   leave username and password empty (no login).
 6. **Submit for review**. Leave "publish automatically after review" on or off as you prefer.
 
 ## After

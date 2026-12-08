@@ -43,6 +43,8 @@ no remote code, and asks only for the permissions it needs. Each promise and its
 [docs/PROMISES.md](docs/PROMISES.md). Privacy policy: [docs/privacy.md](docs/privacy.md).
 
 ## Releases
+How versions are recorded: [CHANGELOG.md](CHANGELOG.md).
+
 | Version | Notes |
 |---|---|
 | 0.8.2 | [Fixes found on real sites with the packed build](docs/releases/v0.8.2.md) |
@@ -60,7 +62,8 @@ no remote code, and asks only for the permissions it needs. Each promise and its
 ## Contribute
 Start with [ONBOARD.md](ONBOARD.md), then [CONTRIBUTING.md](CONTRIBUTING.md). Agents: [AGENTS.md](AGENTS.md).
 How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/DESIGN.md](docs/DESIGN.md) ·
-[docs/TESTING.md](docs/TESTING.md) · [docs/review/](docs/review/README.md) · [docs/STORE.md](docs/STORE.md) · [store-kit/](store-kit/README.md).
+[docs/TESTING.md](docs/TESTING.md) · [docs/review/](docs/review/README.md) ·
+[docs/WORKFLOW.md](docs/WORKFLOW.md) · [ABLATION](docs/ABLATION.md) · [ADJUDICATION](docs/ADJUDICATION.md) · [PROVENANCE](docs/PROVENANCE.md) · [docs/STORE.md](docs/STORE.md) · [store-kit/](store-kit/README.md).
 
 ## What's next
 [TODO: web-embedded AI attacks to detect](docs/TODO-security.md)

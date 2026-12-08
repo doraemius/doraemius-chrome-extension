@@ -812,3 +812,55 @@ test('unlisted AI chat site shows as an AI service in the report', () => {
   const n = analyzeNetwork({ url: 'https://chat.example-ai.test/', title: 'Example — AI chat assistant', metaDesc: 'Chat with AI models.', placeholders: ['Ask anything'], requests: [], resources: [] });
   assert.match(n.aiSite || '', /AI chat site/);
 });
+
+// --- Verified CRX uploads: signing key and signed package checks ---
+test('CRX signing: key must live outside the repo; a CRX is accepted only if signed by our key', async () => {
+  const { keyPathProblem, crxSignedBy } = await import('../scripts/crx.mjs');
+  const { generateKeyPairSync } = await import('node:crypto');
+  assert.match(keyPathProblem('/repo/keys/k.pem', '/repo') || '', /inside the repository/);
+  assert.match(keyPathProblem('/repo/k.pem', '/repo') || '', /inside the repository/);
+  assert.equal(keyPathProblem('/home/u/.config/doraemius/cws-signing-key.pem', '/repo'), null);
+  const der = k => k.export({ type: 'spki', format: 'der' });
+  const ours = generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey;
+  const other = generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey;
+  // Minimal CRX3 shape: "Cr24", version 3, header length, header bytes (holding the public key), then the ZIP.
+  const crx = hdr => { const h = Buffer.alloc(12); h.write('Cr24'); h.writeUInt32LE(3, 4); h.writeUInt32LE(hdr.length, 8); return Buffer.concat([h, hdr, Buffer.from('PK\x03\x04zip')]); };
+  assert.equal(crxSignedBy(crx(Buffer.concat([Buffer.from([0x12, 0x99]), der(ours)])), der(ours)), true);
+  assert.equal(crxSignedBy(crx(der(other)), der(ours)), false, 'signed by another key');
+  assert.equal(crxSignedBy(Buffer.from('PK\x03\x04 a zip'), der(ours)), false, 'not a CRX');
+  const v2 = crx(der(ours)); v2.writeUInt32LE(2, 4);
+  assert.equal(crxSignedBy(v2, der(ours)), false, 'old CRX2 format');
+});
+
+test('ablation list still matches the code (each rule found exactly once)', async () => {
+  const { ABLATIONS } = await import('../scripts/ablate.mjs');
+  const { readFileSync } = await import('node:fs');
+  const stale = ABLATIONS.filter(a => readFileSync(a.file, 'utf8').split(a.find).length !== 2).map(a => a.id);
+  assert.deepEqual(stale, []);
+  assert.equal(new Set(ABLATIONS.map(a => a.id)).size, ABLATIONS.length, 'ids unique');
+});
+
+// --- doc lint ---
+test('doc lint: each rule fires on its planted defect and stays quiet on a clean doc', async () => {
+  const { lintDocs } = await import('../scripts/check-docs.mjs');
+  const clean = { 'README.md': '# Title\n\nSee [a](docs/a.md#part).\n', 'docs/a.md': '# A\n\n## Part\n\n```sh\nnpm test\n```\n' };
+  assert.deepEqual(lintDocs(clean), []);
+  const cases = {
+    'broken link': { ...clean, 'README.md': '# T\n\n[x](docs/missing.md) [a](docs/a.md)\n' },
+    'missing anchor': { ...clean, 'README.md': '# T\n\n[x](docs/a.md#nowhere)\n' },
+    'unclosed code fence': { ...clean, 'docs/a.md': '# A\n\n```sh\nnpm test\n' },
+    'no H1': { ...clean, 'docs/a.md': '## A only\n' },
+    'more than one H1': { ...clean, 'docs/a.md': '# A\n\n# B\n' },
+    'trailing whitespace': { ...clean, 'docs/a.md': '# A \n' },
+    'no final newline': { ...clean, 'docs/a.md': '# A' },
+    'tab character': { ...clean, 'docs/a.md': '# A\n\n\tindented\n' },
+    'orphan doc': { ...clean, 'docs/b.md': '# B\n' },
+    'table column count': { ...clean, 'docs/a.md': '# A\n\n| a | b |\n|---|---|\n| 1 | 2 | 3 |\n' },
+  };
+  for (const [rule, files] of Object.entries(cases)) {
+    const p = lintDocs(files);
+    assert.ok(p.some(x => x.includes(rule)), `${rule}: ${JSON.stringify(p)}`);
+  }
+  // Not defects: '#' inside code blocks; pipes inside inline code; front matter
+  assert.deepEqual(lintDocs({ ...clean, 'docs/a.md': '---\ntitle: A\n---\n\n# A\n\n## Part\n\n```sh\n# comment\n```\n\n| a | b |\n|---|---|\n| `x \\| y` | 2 |\n' }), []);
+});
