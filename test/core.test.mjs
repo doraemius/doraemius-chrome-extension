@@ -756,3 +756,59 @@ test('review: Dependabot version bumps sign off without a footer; anything wider
   assert.equal(checkReview('Bumps x.', ['package.json'], { author: 'dependabot' }).signedOff, false, 'only the real bot account');
   assert.match(checkReview('Bumps x.', ['package.json'], bot).note, /automated dependency update/);
 });
+
+// --- found on real sites with the packed build (2026-12-08) ---
+test('AI site whose provider API is on its own domain is not "calls X directly" (OpenRouter on openrouter.ai)', () => {
+  const n = analyzeNetwork({ url: 'https://openrouter.ai/', requests: [{ url: 'https://openrouter.ai/api/v1/models', type: 'fetch' }], resources: [] });
+  assert.ok(!n.ai.some(a => a.kind === 'direct AI API call'), JSON.stringify(n.ai));
+  const other = analyzeNetwork({ url: 'https://blog.example/', requests: [{ url: 'https://openrouter.ai/api/v1/chat/completions', type: 'fetch' }], resources: [] });
+  assert.ok(other.ai.some(a => a.kind === 'direct AI API call' && a.name === 'OpenRouter'), 'other sites calling it still count as direct');
+});
+test('a yellow or red scorecard row always has a count, so the badge shows a number (DeepSeek, Qwen)', () => {
+  const d = buildPageReport({ url: 'https://www.deepseek.com/', title: 'DeepSeek', text: EN, blocks: [], headings: [], tables: [], links: [], scripts: [], resources: [], requests: [] }).data;
+  const ai = scorePage(d).cats.find(c => c.label === 'AI');
+  assert.equal(ai.level, 'yellow');
+  assert.ok(ai.count >= 1, `count ${ai.count}`);
+});
+
+// --- AI sites, second list (2026-12-08): global/trial domains, privacy-first chats, arenas, inference gateways ---
+test('AI sites: second list, including AI pages under a path on a general site', () => {
+  const urls = ['chat.z.ai', 'z.ai', 'agent.minimaxi.com', 'chat.minimaxi.com', 'stepfun.com', 'platform.stepfun.com',
+    'hunyuan.tencent.com', 'lingyiwanwu.com', 'platform.01.ai', 'ying.baichuan-ai.com', 'chat.sensetime.com', 'xinghuo.xfyun.cn',
+    'platform.openai.com/playground', 'console.anthropic.com/workbench', 'lumo.proton.me', 'euria.infomaniak.com', 'greenpt.ai',
+    'duck.ai', 'duckduckgo.com/aichat', 'search.brave.com/leo', 'sarvam.ai', 'chat.olakrutrim.com', 'arena.ai', 'lmarena.ai',
+    'huggingface.co/chat/', 'sdk.vercel.ai', 'ai-sdk.dev/playground', 'build.nvidia.com', 'you.com', 'phind.com', 'typingmind.com',
+    'chutes.ai', 'deepinfra.com', 'replicate.com', 'studio.nebius.ai', 'cloud.sambanova.ai', 'cloud.cerebras.ai', 'novita.ai',
+    'app.hyperbolic.xyz', 'kluster.ai', 'featherless.ai', 'venice.ai', 'nano-gpt.com', 'straico.com', 'getmerlin.in', 'monica.im',
+    'sider.ai', 'console.volcengine.com/ark', 'bailian.console.aliyun.com'];
+  const missed = urls.filter(u => !analyzeNetwork({ url: `https://${u}${u.includes('/') ? '' : '/'}`, requests: [], resources: [] }).aiSite);
+  assert.deepEqual(missed, []);
+  // Controls: the rest of those general sites is not an AI site.
+  for (const u of ['https://duckduckgo.com/?q=x', 'https://search.brave.com/search?q=x', 'https://huggingface.co/models', 'https://www.proton.me/mail',
+    'https://www.tencent.com/', 'https://console.volcengine.com/billing', 'https://www.nvidia.com/', 'https://duckduckgo.com/aichatter'])
+    assert.equal(analyzeNetwork({ url: u, requests: [], resources: [] }).aiSite, null, u);
+});
+
+// --- general AI-chat detection from what the page says about itself (seen on 12 live sites, 2026-12-08) ---
+test('unlisted AI chat site: self-description + chat box → recognized; either alone → not', async () => {
+  const { selfDescribedAiChat } = await import('../src/lib/network.js');
+  /** @type {[string, string, string[]][]} */
+  const seen = [ // title, meta description, input placeholders, as read from the live pages
+    ['Z.ai - Advanced AI Chatbot & Agent powered by GLM', 'Meet Z.ai, the AI assistant powered by GLM-5.3-Flash.', ['Send a Message']],
+    ['HuggingChat - Chat with AI models', "Making the community's best AI chat models available to everyone", ['Ask anything']],
+    ['Venice | Private AI for Unlimited Creative Freedom', 'Try Venice.ai for free. Generate text, images, characters and video using private AI', ['Ask me anything privately...']],
+    ['Qwen', 'Qwen is an official platform from Qwen that empowers both everyday users and developers', ['Ask Qwen']],
+    ['豆包', '豆包 是你的 AI 聊天智能对话问答助手，写作文案翻译编程工具。', []], // region-block page: no chat box
+  ];
+  const missed = seen.filter(([title, metaDesc, placeholders]) => !selfDescribedAiChat({ title, metaDesc, placeholders }));
+  assert.deepEqual(missed.map(x => x[0]), ['Qwen', '豆包'], 'Qwen does not call itself AI; Doubao showed no chat box here (both are in the list)');
+  // Controls
+  assert.equal(selfDescribedAiChat({ title: 'The Verge', metaDesc: 'The Verge is about technology and how it makes us feel.', placeholders: ['Search', 'Search vendors'] }), null);
+  assert.equal(selfDescribedAiChat({ title: 'Review: the new AI assistant from Apple', metaDesc: 'We tried the AI chatbot for a week.', placeholders: ['Search'] }), null, 'article about AI, no chat box');
+  assert.equal(selfDescribedAiChat({ title: 'Acme Support', metaDesc: 'Help center', placeholders: ['Ask anything'] }), null, 'chat box, no AI self-description');
+  assert.equal(selfDescribedAiChat({ title: 'Paint store', metaDesc: 'Wall paint and more', placeholders: ['Type a message'] }), null);
+});
+test('unlisted AI chat site shows as an AI service in the report', () => {
+  const n = analyzeNetwork({ url: 'https://chat.example-ai.test/', title: 'Example — AI chat assistant', metaDesc: 'Chat with AI models.', placeholders: ['Ask anything'], requests: [], resources: [] });
+  assert.match(n.aiSite || '', /AI chat site/);
+});

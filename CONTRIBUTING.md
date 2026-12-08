@@ -12,7 +12,8 @@ Thanks for helping. The short version: **test first, keep the promises, keep it 
 4. **Green:** smallest change that passes.
 5. **Refactor**, then `npm run verify` (and `npm run e2e` when relevant).
 6. Open a pull request and fill the **review footer** (docs/review/README.md). CI runs every gate; the
-   *Agentic review sign-off* check must be green. All three checks are required to merge.
+   *Agentic review sign-off* check must be green. All three checks, plus one approving review from a
+   maintainer, are required to merge.
 
 ## Quality bar
 | Gate | Command | Fails when |

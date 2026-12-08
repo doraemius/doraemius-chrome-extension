@@ -53,6 +53,7 @@ export const AI_WIDGETS = [
 
 // Sites that ARE an AI product: their chat traffic goes to their own servers, so it never looks like a
 // "direct call to a provider". Named here so the report says so instead of reporting nothing.
+/** @type {[string, string[]][]} */
 export const AI_SITES = [
   ['Claude (Anthropic)', ['claude.ai', 'anthropic.com']],
   ['ChatGPT / OpenAI', ['chatgpt.com', 'openai.com']],
@@ -99,7 +100,78 @@ export const AI_SITES = [
   ['Requesty', ['requesty.ai']],
   ['LiteLLM', ['litellm.ai']],
   ['Portkey', ['portkey.ai']],
+  // Second list (2026-12-08). An entry with a "/" matches that page and below on that host only.
+  ['Z.ai (Zhipu GLM)', ['z.ai']],
+  ['MiniMax', ['minimaxi.com']],
+  ['StepFun', ['stepfun.com']],
+  ['Hunyuan (Tencent)', ['hunyuan.tencent.com']],
+  ['01.AI (Yi)', ['lingyiwanwu.com', '01.ai']],
+  ['Baichuan', ['baichuan-ai.com']],
+  ['SenseChat (SenseTime)', ['chat.sensetime.com']],
+  ['Spark (iFlytek)', ['xinghuo.xfyun.cn']],
+  ['OpenAI Playground', ['platform.openai.com/playground']],
+  ['Anthropic Console', ['console.anthropic.com']],
+  ['Lumo (Proton)', ['lumo.proton.me']],
+  ['Euria (Infomaniak)', ['euria.infomaniak.com']],
+  ['GreenPT', ['greenpt.ai']],
+  ['Duck.ai (DuckDuckGo)', ['duck.ai', 'duckduckgo.com/aichat']],
+  ['Brave Leo', ['search.brave.com/leo']],
+  ['Sarvam AI', ['sarvam.ai']],
+  ['Krutrim', ['chat.olakrutrim.com']],
+  ['LMArena', ['arena.ai', 'lmarena.ai']],
+  ['HuggingChat', ['huggingface.co/chat']],
+  ['Vercel AI SDK Playground', ['sdk.vercel.ai', 'ai-sdk.dev/playground']],
+  ['NVIDIA NIM', ['build.nvidia.com']],
+  ['You.com', ['you.com']],
+  ['Phind', ['phind.com']],
+  ['TypingMind', ['typingmind.com']],
+  ['Chutes', ['chutes.ai']],
+  ['DeepInfra', ['deepinfra.com']],
+  ['Replicate', ['replicate.com']],
+  ['Nebius AI Studio', ['studio.nebius.ai']],
+  ['SambaNova Cloud', ['cloud.sambanova.ai']],
+  ['Cerebras Inference', ['cloud.cerebras.ai']],
+  ['Novita AI', ['novita.ai']],
+  ['Hyperbolic', ['hyperbolic.xyz']],
+  ['Kluster.ai', ['kluster.ai']],
+  ['Featherless AI', ['featherless.ai']],
+  ['Venice AI', ['venice.ai']],
+  ['NanoGPT', ['nano-gpt.com']],
+  ['Straico', ['straico.com']],
+  ['Merlin', ['getmerlin.in']],
+  ['Monica', ['monica.im']],
+  ['Sider', ['sider.ai']],
+  ['Volcengine Ark (ByteDance)', ['console.volcengine.com/ark']],
+  ['Model Studio / Bailian (Alibaba Cloud)', ['bailian.console.aliyun.com']],
 ];
+
+const AI_SELF = /\b(AI|LLM|LLMs|GPT|chatbot|chat ?GPT)\b|人工智能|大模型|智能助手|AI\s*(聊天|助手|对话)|生成AI|챗봇|인공지능/i;
+const COMPOSER = /^(ask\b|send a message|type (a|your) message|message\b|chat with|enter (a|your) prompt|prompt\b|what can i help|how can i help|问|发消息|输入你的问题|質問|メッセージ|무엇이든|메시지)/i;
+
+/** An AI chat site not on the list: the page calls itself AI (title or meta description) AND shows a chat box
+ *  (an input whose placeholder invites a question or message; "Search" boxes do not count). Seen on 12 live sites. */
+/** @param {{title?: string, metaDesc?: string, placeholders?: string[]}} [page] */
+export function selfDescribedAiChat(page = {}) {
+  const title = String(page.title || ''), metaDesc = String(page.metaDesc || '');
+  const placeholders = Array.isArray(page.placeholders) ? page.placeholders : [];
+  if (!AI_SELF.test(`${title} ${metaDesc}`)) return null;
+  if (!placeholders.some(p => COMPOSER.test(String(p).trim()))) return null;
+  return 'AI chat site (says so on the page)';
+}
+
+/** AI_SITES match on a page URL: plain entries match the host and its subdomains; "host/path" entries match
+ *  that exact host and that path or below (not /aichatter for /aichat). */
+export function aiSiteFor(pageUrl) {
+  let u; try { u = new URL(pageUrl); } catch { return null; }
+  const host = u.hostname.toLowerCase(), path = u.pathname;
+  const hit = AI_SITES.find(([, pats]) => pats.some(p => {
+    const i = p.indexOf('/');
+    if (i < 0) return host === p || host.endsWith('.' + p);
+    const base = p.slice(i);
+    return host === p.slice(0, i) && (path === base || path.startsWith(base + '/'));
+  }));
+  return hit ? hit[0] : null;
+}
 
 // URL paths that look like a model endpoint on any host (incl. the site's own server). Heuristic.
 /** @type {[RegExp, string][]} */
@@ -255,7 +327,7 @@ export function analyzeNetwork(snap) {
     const set = models.get(what);
     if (set.size < 5) set.add(h + redactIds(u.pathname).slice(0, 70));
   }
-  const aiSite = (AI_SITES.find(([, pats]) => matchHost(pageHost, pats)) || [null])[0];
+  const aiSite = aiSiteFor(snap.url || '') || selfDescribedAiChat(snap);
   // On an AI company's own site, its own API hosts are the product, not "a page calling AI directly".
   const OWN = { 'Claude (Anthropic)': ['Anthropic'], 'ChatGPT / OpenAI': ['OpenAI'], 'Google Gemini': ['Google Gemini', 'Google Vertex AI'],
     'Mistral Le Chat': ['Mistral'], 'DeepSeek': ['DeepSeek'], 'Grok': ['xAI'], 'Perplexity': ['Perplexity'] };
@@ -265,7 +337,9 @@ export function analyzeNetwork(snap) {
     const u = parse(url);
     if (!u) continue;
     const h = u.hostname.toLowerCase();
-    for (const [name, pats] of AI_PROVIDERS) if (matchHost(h, pats)) addAi(name, own.has(name) ? "AI site's own service" : 'direct AI API call', h);
+    // The site's own API (same site as the page, e.g. openrouter.ai/api on openrouter.ai) is not a direct call to a third party.
+    const sameSite = pageHost && siteOf(h) === siteOf(pageHost);
+    for (const [name, pats] of AI_PROVIDERS) if (matchHost(h, pats)) addAi(name, own.has(name) || (aiSite && sameSite) ? "AI site's own service" : 'direct AI API call', h);
     for (const [name, pats] of AI_WIDGETS) if (matchHost(h, pats)) addAi(name, 'AI chat widget', h);
   }
   for (const [what, set] of models) for (const ev of set) addAi(what, 'in-browser AI model', ev);

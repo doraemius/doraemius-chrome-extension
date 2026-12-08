@@ -37,7 +37,9 @@ export function scorePage(d) {
     const kinds = (n.aiKinds || []).filter(x => x.confidence !== 'possible');
     if (kinds.length && !direct.length) { level = 'yellow'; text = kinds.map(x => `${x.kind} (${x.confidence})`).join(' · '); }
     if (secret) { level = 'red'; text = 'possible secret API key in page script'; }
-    cats.push({ id: 'network', label: 'AI', level, text, count: direct.length + looking.length + widgets.length + local.length + builtIn.length + engines.length + frames.length });
+    const found = direct.length + looking.length + widgets.length + local.length + builtIn.length + engines.length + frames.length;
+    // A non-green row always shows a number (an AI site, or an AI kind seen only by the classifier, counts as one).
+    cats.push({ id: 'network', label: 'AI', level, text, count: level === 'green' ? found : Math.max(found, kinds.length, n.aiSite ? 1 : 0, 1) });
 
     const t = n.counts.thirdPartyHosts;
     cats.push({ id: 'network', label: 'Third parties', level: t > 20 ? 'red' : t > 5 ? 'yellow' : 'green', text: plural(t, 'third-party host'), count: t });

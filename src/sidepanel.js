@@ -198,6 +198,7 @@ async function activeTab() {
 }
 
 function showSnapshot(tabId, snap) {
+  view = 'page';
   try { lastOrigin.set(tabId, new URL(snap.url).origin); } catch {}
   hasAccess.add(tabId);
   currentSnap = snap;
@@ -222,6 +223,7 @@ async function loadActiveSnapshot() {
 
 /** "Analyze this page" button: re-read the active tab through the background (works while Chrome's grant lasts). */
 async function runPageReport() {
+  view = 'page';
   stopWatch();
   // permissions.request must start synchronously inside the click, before any await.
   const origin = activeTabId != null && !hasAccess.has(activeTabId) ? lastOrigin.get(activeTabId) : null;
@@ -241,10 +243,15 @@ async function runPageReport() {
 // async listener here would answer the background's exec messages with nothing whenever a second panel
 // (another window) is open. Handle the message, return nothing.
 chrome.runtime.onMessage.addListener(msg => { onPanelMessage(msg); });
+// What the panel shows. A page read finishing in the background (address change, Watch live) only redraws a
+// page view; it never replaces History the user opened. State, not timing: no clock decides this.
+let view = 'page'; // 'page' | 'history'
+
 async function onPanelMessage(msg) {
   if (msg?.type === 'snapshot') {
     const tab = await activeTab();
     if (!tab || tab.id !== msg.tabId) return;
+    if (view !== 'page') { resumeWatch = false; return; } // stored in session storage; Analyze shows it
     const { [`snap:${msg.tabId}`]: snap } = await chrome.storage.session.get(`snap:${msg.tabId}`);
     if (snap) { stopWatch(); showSnapshot(msg.tabId, snap); if (resumeWatch) { resumeWatch = false; startWatch(); } }
   } else if (msg?.type === 'snapshot-error') {
@@ -255,6 +262,7 @@ async function onPanelMessage(msg) {
 
 
 async function showRecent() {
+  view = 'history'; stopWatch();
   const list = /** @type {any[]} */ ((await chrome.storage.local.get(RECENT_KEY))[RECENT_KEY] || []);
   current = null;
   out.innerHTML = list.length
@@ -364,6 +372,7 @@ chrome.tabs.onActivated.addListener(async ({ tabId }) => {
 
 // Navigation in the analysed tab makes the shown report stale: clear it.
 function clearStale(msg) {
+  view = 'page';
   if (watchTimer) stopWatch();
   current = null; currentSnap = null;
   out.innerHTML = '';
@@ -384,6 +393,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, info) => {
   setTimeout(async () => {
     try {
       resumeWatch = wasWatching;
+      if (view !== 'page') return;
       await workerExec('snapshot', tabId);
     } catch {
       clearStale('Page changed. ' + NEED_CLICK);
