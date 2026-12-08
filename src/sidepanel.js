@@ -1,5 +1,5 @@
 import { buildPageReport, buildTabReport } from './lib/report.js';
-import { renderReport, exportHtml, networkBlock, signalsBlock } from './lib/render.js';
+import { renderReport, exportHtml, networkBlock, signalsBlock, scoreBlock } from './lib/render.js';
 import { analyzeSignals, popupFinding } from './lib/signals.js';
 import { analyzeNetwork, mergeRequests } from './lib/network.js';
 import { analyzeTrackers } from './lib/trackers.js';
@@ -120,11 +120,17 @@ async function watchTick() {
     refreshSignals();
     const body = document.getElementById('network-body');
     if (body) body.innerHTML = networkBlock(current.data.network, { interactive: true, watching: true });
+    refreshScore();
     updateBadge(currentTabId, current);
     setStatus(`Watching · ${current.data.network.counts.requests} requests to ${current.data.network.counts.hosts} hosts so far.`);
   } catch (err) {
     stopWatch('Watching stopped: ' + String(err && err.message || err));
   }
+}
+
+function refreshScore() {
+  const el = document.getElementById('score-body');
+  if (el && current?.kind === 'page') el.innerHTML = scoreBlock(current.data, { interactive: true });
 }
 
 function refreshSignals() {
@@ -134,6 +140,7 @@ function refreshSignals() {
   current.data.signals = sig;
   const body = document.getElementById('signals-body');
   if (body) body.innerHTML = signalsBlock(sig);
+  refreshScore();
 }
 
 // Tabs the watched page opens by itself (pop-ups / pop-unders). openerTabId needs no extra permission.
@@ -254,6 +261,9 @@ out.addEventListener('click', async ev => {
     } else if (act === 'export-json') {
       download(`${slug(r.title)}.doraemius.json`, JSON.stringify(r, null, 2), 'application/json');
       setStatus('Report exported as JSON.');
+    } else if (act === 'goto') {
+      const sec = document.getElementById('sec-' + el.dataset.sec);
+      if (sec) { sec.open = true; sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     } else if (act === 'watch') {
       if (watchTimer) stopWatch('Stopped watching.'); else startWatch();
     } else if (act === 'jump') {
@@ -298,7 +308,22 @@ $('btn-recent').addEventListener('click', showRecent);
 // When the user switches tabs, the old report no longer matches the page.
 chrome.tabs.onActivated.addListener(() => {
   if (watchTimer) stopWatch();
-  loadActiveSnapshot().then(ok => { if (!ok && current && current.kind === 'page') setStatus(NEED_CLICK); });
+  loadActiveSnapshot().then(ok => { if (!ok && current && current.kind === 'page') clearStale(NEED_CLICK); });
+});
+
+// Navigation in the analysed tab makes the shown report stale: clear it.
+function clearStale(msg) {
+  if (watchTimer) stopWatch();
+  current = null; currentSnap = null;
+  out.innerHTML = '';
+  setStatus(msg);
+}
+chrome.tabs.onUpdated.addListener(async (tabId, info) => {
+  if (!(info.status === 'loading' || info.url)) return;
+  const tab = await activeTab();
+  if (!tab || tab.id !== tabId) return;
+  chrome.storage.session.remove(`snap:${tabId}`).catch(() => {});
+  if (current && current.kind === 'page') clearStale('Page changed. ' + NEED_CLICK);
 });
 
 // The background usually has a fresh snapshot by the time the panel opens.

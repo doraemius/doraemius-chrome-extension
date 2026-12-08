@@ -40,6 +40,42 @@ export const AI_WIDGETS = [
   ['Botpress', ['botpress.cloud']],
   ['Voiceflow', ['voiceflow.com']],
   ['Zendesk (AI agents)', ['zdassets.com', 'zendesk.com']],
+  ['LivePerson', ['liveperson.net', 'lpsnmedia.net']],
+  ['Kore.ai', ['kore.ai']],
+  ['Forethought', ['forethought.ai']],
+  ['Qualified (Piper AI SDR)', ['qualified.com']],
+  ['Crisp', ['crisp.chat']],
+  ['Sierra', ['sierra.chat']],
+  ['Decagon', ['decagon.ai']],
+  ['Salesforce Agentforce / Einstein', ['my.salesforce-scrt.com', /\.embeddedservice\.salesforce\.com$/]],
+  ['HubSpot chat (Breeze)', ['usemessages.com']],
+];
+
+// Sites that ARE an AI product: their chat traffic goes to their own servers, so it never looks like a
+// "direct call to a provider". Named here so the report says so instead of reporting nothing.
+export const AI_SITES = [
+  ['Claude (Anthropic)', ['claude.ai', 'anthropic.com']],
+  ['ChatGPT / OpenAI', ['chatgpt.com', 'openai.com']],
+  ['Google Gemini', ['gemini.google.com', 'aistudio.google.com', 'notebooklm.google.com']],
+  ['Microsoft Copilot', ['copilot.microsoft.com']],
+  ['Perplexity', ['perplexity.ai']],
+  ['DeepSeek', ['chat.deepseek.com']],
+  ['Grok', ['grok.com']],
+  ['Mistral Le Chat', ['chat.mistral.ai']],
+  ['Meta AI', ['meta.ai']],
+  ['Character.AI', ['character.ai']],
+  ['Poe', ['poe.com']],
+];
+
+// URL paths that look like a model endpoint on any host (incl. the site's own server). Heuristic.
+const AI_PATHS = [
+  [/\/v1\/chat\/completions\b/, 'OpenAI-style chat completions endpoint'],
+  [/\/v1\/(responses|completions|embeddings)\b/, 'OpenAI-style model endpoint'],
+  [/\/v1\/messages\b/, 'Anthropic-style messages endpoint'],
+  [/:(stream)?generateContent\b/, 'Gemini-style generateContent endpoint'],
+  [/\/backend-api\/(f\/)?conversation\b/, 'ChatGPT conversation endpoint'],
+  [/\/api\/organizations\/[^/]+\/chat_conversations\/[^/]+\/completion\b/, 'Claude completion endpoint'],
+  [/\/(api|v\d)\/(llm|genai|gen-ai|ai-assistant|copilot|chat-?completion|inference)(\/|$|\?)/i, 'AI-named API path'],
 ];
 
 // Inline-script signals. Matching only; keys are masked before they leave this module.
@@ -114,6 +150,16 @@ export function analyzeNetwork(snap) {
     for (const [name, pats] of AI_PROVIDERS) if (matchHost(h, pats)) addAi(name, 'direct AI API call', h);
     for (const [name, pats] of AI_WIDGETS) if (matchHost(h, pats)) addAi(name, 'AI chat widget', h);
   }
+  for (const r of reqs) {
+    if (!SCRIPTED.has(r.type) && r.type !== 'other') continue;
+    const u = parse(r.url);
+    if (!u || AI_PROVIDERS.some(([, pats]) => matchHost(u.hostname.toLowerCase(), pats))) continue;
+    for (const [re, what] of AI_PATHS) {
+      if (re.test(u.pathname)) { addAi(what, 'AI-looking endpoint', redactEmbeddedIp(u.hostname.toLowerCase()) + u.pathname.slice(0, 60)); break; }
+    }
+  }
+  const pageHost = page ? page.hostname.toLowerCase() : '';
+  const aiSite = (AI_SITES.find(([, pats]) => matchHost(pageHost, pats)) || [null])[0];
 
   const inline = (snap.scripts || []).map(s => s.inline || '').join('\n');
   const signals = SDK_SIGNALS.filter(([sig]) => inline.includes(sig)).map(([, what]) => what);
@@ -142,6 +188,7 @@ export function analyzeNetwork(snap) {
     },
     hosts: hostList,
     ai: ai.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name)),
+    aiSite,
     aiSignals: signals,
     exposedKeys,
     declaredConnectSrc: declared,

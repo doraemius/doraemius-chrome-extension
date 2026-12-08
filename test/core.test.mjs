@@ -464,3 +464,34 @@ test('trackers: HAR regression (operator bank captures 2026-12-07, host names on
   assert.equal(r.counts.known, 11, r.trackers.map(t => t.name).join(', '));
   assert.ok(r.trackers.some(t => t.category === 'session replay'));
 });
+
+// --- AI detection v0.4 + scorecard ---------------------------------------
+import { scorePage } from '../src/lib/score.js';
+const RQ = (url, type = 'fetch') => ({ url, type, start: 1 });
+
+test('AI: page that is itself an AI product is named (claude.ai, chatgpt.com); look-alike is not', () => {
+  assert.equal(analyzeNetwork({ url: 'https://claude.ai/new', requests: [] }).aiSite, 'Claude (Anthropic)');
+  assert.equal(analyzeNetwork({ url: 'https://chatgpt.com/', requests: [] }).aiSite, 'ChatGPT / OpenAI');
+  assert.equal(analyzeNetwork({ url: 'https://notclaude.ai/', requests: [] }).aiSite, null);
+});
+
+test('AI: first-party model endpoints flagged by path; ordinary API paths are not', () => {
+  const n = analyzeNetwork({ url: 'https://shop.example.com/', requests: [
+    RQ('https://shop.example.com/proxy/v1/chat/completions'), RQ('https://claude.ai/api/organizations/abc/chat_conversations/x/completion'),
+    RQ('https://shop.example.com/api/genai/answer'), RQ('https://shop.example.com/api/cart'), RQ('https://shop.example.com/v1/messages', 'img')] });
+  const looks = n.ai.filter(a => a.kind === 'AI-looking endpoint').map(a => a.name);
+  assert.equal(looks.length, 3);
+  assert.ok(!n.ai.some(a => a.evidence.some(x => x.includes('/api/cart'))));
+});
+
+test('scorecard: clean page all green; trackers yellow; high signal red', () => {
+  const clean = buildPageReport({ url: 'https://example.com/', title: 'x', text: 'Hello world.', headings: [], tables: [], links: [], images: [], scripts: [], requests: [] });
+  const s0 = scorePage(clean.data);
+  assert.equal(s0.overall, 'green');
+  const d = structuredClone(clean.data);
+  d.privacy.counts.known = 3;
+  assert.equal(scorePage(d).cats.find(c => c.label === 'Trackers').level, 'yellow');
+  d.signals.counts.high = 1;
+  assert.equal(scorePage(d).overall, 'red');
+  assert.match(renderReport(clean, {}), /class="score score-green"/);
+});

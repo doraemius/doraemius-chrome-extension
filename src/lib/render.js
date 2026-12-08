@@ -1,6 +1,7 @@
 // Renders report objects to HTML strings. Every interpolated value goes through escapeHtml.
 // The same markup is used in the side panel and in the self-contained exported file.
 import { escapeHtml as e } from './format.js';
+import { scorePage } from './score.js';
 
 const fmtDate = iso => { try { return new Date(iso).toLocaleString(); } catch { return iso; } };
 
@@ -31,7 +32,7 @@ ${actions}<div class="scroll"><table>${rows.map((r, ri) => `<tr>${r.map(c => ri 
 
 function privacyBlock(p) {
   const head = p.counts.known
-    ? `<p class="alert"><strong>${p.counts.known}</strong> known tracker${p.counts.known === 1 ? '' : 's'} found on this page.</p>`
+    ? `<p class="warn"><strong>${p.counts.known}</strong> known tracker${p.counts.known === 1 ? '' : 's'} found on this page.</p>`
     : `<p class="ok">No known trackers found in the scripts and requests loaded so far.</p>`;
   const list = p.trackers.length
     ? `<table><tr><th>Tracker</th><th>Type</th><th>Evidence</th></tr>${p.trackers.map(t =>
@@ -57,6 +58,9 @@ export function networkBlock(n, { interactive = false, watching = false } = {}) 
   const aiWidgets = n.ai.filter(a => a.kind === 'AI chat widget');
   let ai = '';
   if (aiDirect.length) ai += `<p class="alert"><strong>Direct AI calls:</strong> this page talks to ${aiDirect.map(a => e(a.name)).join(', ')} from your browser. Text you enter here may go straight to that AI provider.</p>`;
+  const aiLook = n.ai.filter(a => a.kind === 'AI-looking endpoint');
+  if (n.aiSite) ai += `<p class="warn"><strong>This site is an AI service</strong> (${e(n.aiSite)}). What you type is sent to its own servers for the model, so it does not show up as a call to a separate AI provider.</p>`;
+  if (aiLook.length) ai += `<p class="warn"><strong>AI-looking endpoints:</strong></p><ul>${aiLook.map(a => `<li>${e(a.name)} <span class="mono muted">${a.evidence.map(e).join(', ')}</span></li>`).join('')}</ul>`;
   if (aiWidgets.length) ai += `<p><strong>AI chat widgets:</strong> ${aiWidgets.map(a => `${e(a.name)} <span class="mono muted">${a.evidence.map(e).join(', ')}</span>`).join('; ')}</p>`;
   if (n.aiSignals.length) ai += `<ul>${n.aiSignals.map(x => `<li>${e(x)}</li>`).join('')}</ul>`;
   if (n.exposedKeys.length) ai += `<p class="alert"><strong>Possible API keys in page scripts</strong> (masked):</p><ul class="mono">${n.exposedKeys.map(k => `<li>${e(k.kind)}: ${e(k.masked)}</li>`).join('')}</ul>`;
@@ -73,6 +77,15 @@ export function networkBlock(n, { interactive = false, watching = false } = {}) 
   return parts.join('');
 }
 
+export function scoreBlock(d, { interactive = false } = {}) {
+  const s = scorePage(d);
+  const dot = c => `<span class="dot dot-${c.level}" aria-hidden="true"></span>`;
+  const item = c => interactive
+    ? `<a href="#" class="sc" data-act="goto" data-sec="${c.id}" title="${e(c.text)}">${dot(c)}${e(c.label)}</a>`
+    : `<span class="sc" title="${e(c.text)}">${dot(c)}${e(c.label)}</span>`;
+  return `<div class="score score-${s.overall}"><div class="sc-row">${s.cats.map(item).join('')}</div><p class="sc-sum">${e(s.summary)}</p></div>`;
+}
+
 export function signalsBlock(sig) {
   if (!sig) return '<p class="muted">Re-run the report to check for suspicious signals.</p>';
   if (!sig.findings.length) return '<p class="ok">No suspicious signals found.</p>';
@@ -84,7 +97,10 @@ export function signalsBlock(sig) {
 export function renderPageReport(r, { interactive = false, watching = false } = {}) {
   const d = r.data;
   const parts = [];
-  parts.push(`<header class="rep-head"><h1>${e(r.title)}</h1><p class="muted"><a href="${e(r.url)}" rel="noreferrer noopener" target="_blank">${e(r.url)}</a><br>Generated ${e(fmtDate(r.generatedAt))} · locally by Doraemius</p></header>`);
+  let shortUrl = r.url;
+  try { const u = new URL(r.url); shortUrl = u.hostname + (u.pathname === '/' ? '' : u.pathname); } catch {}
+  parts.push(`<header class="rep-head"><h1 class="one" title="${e(r.title)}">${e(r.title)}</h1><p class="muted one"><a href="${e(r.url)}" title="${e(r.url)}" rel="noreferrer noopener" target="_blank">${e(shortUrl)}</a> · ${e(fmtDate(r.generatedAt))}</p></header>`);
+  parts.push(`<div id="score-body">${scoreBlock(d, { interactive })}</div>`);
   if (r.warnings.length) parts.push(`<div class="warn">${r.warnings.map(w => `<p>${e(w)}</p>`).join('')}</div>`);
   if (interactive) parts.push(`<div class="actions top"><button data-act="copy-md">Copy page as Markdown</button><button data-act="export-html">Export report (HTML)</button><button data-act="export-json">Export JSON</button></div>`);
 

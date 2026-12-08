@@ -10,7 +10,13 @@ h1{font-size:18px;margin:0 0 4px;line-height:1.3;word-break:break-word}
 .muted{color:var(--muted)}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;word-break:break-all}
 .rep-head{padding:12px 0 8px;border-bottom:1px solid var(--line);margin-bottom:8px}
-.rep-head p{margin:0;font-size:12px;word-break:break-all}
+.rep-head{padding:8px 0 6px}.rep-head p{margin:0;font-size:12px}
+.one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}h1.one{font-size:15px}
+.score{border:1px solid var(--line);border-left-width:4px;border-radius:6px;padding:6px 10px;margin:6px 0}
+.score-green{border-left-color:#1e8e3e}.score-yellow{border-left-color:#e3a008}.score-red{border-left-color:#c0392b}
+.sc-row{display:flex;flex-wrap:wrap;gap:4px 14px}.sc{display:inline-flex;align-items:center;gap:5px;color:var(--fg);text-decoration:none;font-weight:600;font-size:13px}
+.dot{width:11px;height:11px;border-radius:50%;display:inline-block}.dot-green{background:#1e8e3e}.dot-yellow{background:#e3a008}.dot-red{background:#c0392b}.dot-gray{background:#9aa0a6}
+.sc-sum{margin:4px 0 0;font-size:12px;color:var(--muted)}
 .sec{border-bottom:1px solid var(--line);padding:6px 0}
 .sec>summary{cursor:pointer;font-weight:600;padding:4px 0}
 .sec-body{padding:4px 0 8px}

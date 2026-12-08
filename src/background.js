@@ -48,3 +48,6 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 });
 
 chrome.tabs.onRemoved.addListener(tabId => chrome.storage.session.remove(snapKey(tabId)).catch(() => {}));
+chrome.tabs.onUpdated.addListener((tabId, info) => {
+  if (info.status === 'loading') chrome.storage.session.remove(snapKey(tabId)).catch(() => {});
+});
