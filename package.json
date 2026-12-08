@@ -20,7 +20,11 @@
     "runtime": "node scripts/check-runtime.mjs",
     "icons": "node scripts/render-icons.mjs",
     "shots": "SHOTS=1 node e2e/run.mjs",
-    "kit": "node scripts/build-review-kit.mjs"
+    "kit": "node scripts/build-review-kit.mjs",
+    "crx-key": "node scripts/crx.mjs",
+    "ablate": "node scripts/ablate.mjs",
+    "hooks": "git config core.hooksPath .githooks && echo hooks enabled: pre-commit runs verify, pre-push runs verify + ablate",
+    "review": "node scripts/review-local.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

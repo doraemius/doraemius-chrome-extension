@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs before every commit (enable once with: npm run hooks). About 3 s.
+# lint, types, privacy guards, dependency policy, unit tests + coverage gate. CI runs the same and more.
+echo "pre-commit: npm run verify (skip once with git commit --no-verify; CI still enforces it)"
+npm run -s verify || { echo "pre-commit: verify failed, commit stopped"; exit 1; }

@@ -1,12 +1,27 @@
 #!/usr/bin/env node
 // Builds dist/review-kit/: the store ZIP (after a smoke test of the PACKED build), listing images, the
 // store-kit text with version filled in, and SHA256SUMS. Stops if the kit text disagrees with manifest.json.
-// Usage: npm run kit
-import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, mkdtempSync, readdirSync } from 'node:fs';
+// With a signing key (scripts/crx.mjs) it also adds doraemius-<version>.crx, signed and checked against the key.
+// Usage: npm run kit   (REQUIRE_CRX=1 fails when the key is missing)
+import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, mkdtempSync, readdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { join, basename } from 'node:path';
 import { tmpdir } from 'node:os';
+import { KEY_PATH, keyPathProblem, crxSignedBy, publicKeyDer } from './crx.mjs';
+import { CFT } from '../e2e/cdp.mjs';
+
+/** Sign the unpacked build into a CRX with Chrome, then check it carries our key. Returns the CRX path. */
+function signCrx(unz, version) {
+  const dir = mkdtempSync(join(tmpdir(), 'dor-crx-'));
+  const src = join(dir, `doraemius-${version}`);
+  execFileSync('cp', ['-R', unz, src]);
+  execFileSync(CFT, [`--pack-extension=${src}`, `--pack-extension-key=${KEY_PATH}`, `--user-data-dir=${join(dir, 'profile')}`,
+    '--no-first-run', '--no-default-browser-check'], { stdio: 'pipe', timeout: 60000 });
+  const crx = `${src}.crx`;
+  if (!crxSignedBy(readFileSync(crx), publicKeyDer(KEY_PATH))) throw new Error(`${crx} is not a CRX3 signed by ${KEY_PATH}`);
+  return crx;
+}
 
 /** @param {any} m manifest  @param {string} root repo root  @returns {string[]} */
 export function kitProblems(m, root) {
@@ -58,7 +73,18 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const out = 'dist/review-kit';
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  const files = [zip, 'icons/icon-128.png', ...readdirSync('store-assets/screenshots').map(f => `store-assets/screenshots/${f}`),
+  const keyProblem = keyPathProblem(KEY_PATH, '.');
+  if (keyProblem) { console.error(keyProblem); process.exit(1); }
+  let crx = null;
+  if (existsSync(KEY_PATH)) {
+    crx = signCrx(unz, m.version);
+    console.log(`signed CRX (verified CRX uploads): ${basename(crx)}, key ${KEY_PATH}`);
+  } else if (process.env.REQUIRE_CRX) {
+    console.error(`REQUIRE_CRX: no signing key at ${KEY_PATH} (npm run crx-key)`); process.exit(1);
+  } else {
+    console.log(`not signed: no key at ${KEY_PATH} (ZIP only; npm run crx-key to create one)`);
+  }
+  const files = [zip, ...(crx ? [crx] : []), 'icons/icon-128.png', ...readdirSync('store-assets/screenshots').map(f => `store-assets/screenshots/${f}`),
     'store-assets/promo/promo-small.png', 'store-assets/promo/promo-marquee.png'];
   for (const f of files) copyFileSync(f, join(out, basename(f)));
   for (const f of readdirSync('store-kit')) writeFileSync(join(out, f), readFileSync(join('store-kit', f), 'utf8').replaceAll('<version>', m.version));

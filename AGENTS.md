@@ -6,7 +6,9 @@ Read these first, in order: [docs/PROMISES.md](docs/PROMISES.md) (what must neve
 [docs/FEATURES.md](docs/FEATURES.md) (what exists and how it is verified), [docs/DESIGN.md](docs/DESIGN.md) (UI rules),
 [docs/review/README.md](docs/review/README.md) (reviews and sign-off),
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (where things live), [docs/TESTING.md](docs/TESTING.md)
-(how to prove a change).
+(how to prove a change), [docs/WORKFLOW.md](docs/WORKFLOW.md) (who does what).
+Records: [EVIDENCE](docs/EVIDENCE.md) (what was found) · [ADJUDICATION](docs/ADJUDICATION.md) (what was decided)
+· [PROVENANCE](docs/PROVENANCE.md) (where things come from) · [ABLATION](docs/ABLATION.md) (which rules are guarded).
 
 ## Rules
 1. **Test first.** Write a failing test in `test/core.test.mjs` (pure logic) or a check in `e2e/run.mjs`
@@ -28,4 +30,10 @@ Read these first, in order: [docs/PROMISES.md](docs/PROMISES.md) (what must neve
 11. **CVE patches**: docs/review/CVE.md; label `cve-fix` only when the change just patches a vulnerability.
 12. **Releases** follow docs/RELEASE.md; store rules are in docs/STORE.md. Never commit `e2e/results.json`
     except in a release pull request.
-13. Do not commit page captures (HAR/MHTML), cookies, or anything from a real person's browsing.
+13. **Never merge or approve.** Open the pull request; the maintainer approves and merges. Ask before changing
+    repository or account settings.
+14. **New rule or guard → ablation entry** in `scripts/ablate.mjs`; `npm run ablate -- <id>` must say `caught`.
+15. **Decisions** the evidence does not settle go to the maintainer, then to docs/ADJUDICATION.md.
+16. **Sources**: a list, number or claim taken from somewhere gets its origin in docs/PROVENANCE.md.
+17. Run `npm run hooks` once; check the footer with `npm run review -- <file>` before opening the pull request.
+18. Do not commit page captures (HAR/MHTML), cookies, or anything from a real person's browsing.

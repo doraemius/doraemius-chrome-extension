@@ -6,6 +6,10 @@ so nobody has to rediscover them.
 ## Verification runs
 | Date | Extension | What | Result |
 |---|---|---|---|
+| 2026-12-08 | 0.8.2 | `npm run ablate` (baseline + 11 ablations) | 11/11 caught (first run 0/11: the script misread the test output; fixed, see ABLATION.md) |
+| 2026-12-08 | 0.8.2 | `npm run kit` with a throwaway signing key | CRX3 signed and checked against the key; key inside the repo refused |
+| 2026-12-08 | 0.8.2 | `npm run e2e`, three runs after the view-state fix | 44/44 each (before the fix: History check red 3/3) |
+| 2026-12-08 | 0.8.2 | packed store ZIP on real sites | 8 AI/news sites as expected; 2 bugs found (E14, E15) |
 | 2026-12-08 | 0.7.1 | `npm run e2e` (+ SHOTS) on Chrome for Testing 158, twice | 45/45 both |
 | 2026-12-08 | 0.7.0 | `npm run e2e` on Chrome for Testing 158 | 43/43 |
 | 2026-12-08 | 0.7.0 | `npm run verify` + `npm run audit` | 82 unit tests; 0 vulnerabilities; 18 packages with verified attestations |

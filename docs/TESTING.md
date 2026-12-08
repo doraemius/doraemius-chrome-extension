@@ -5,8 +5,8 @@ Three layers. Each catches a different kind of defect; none replaces another.
 | Layer | Command | Runs | Catches |
 |---|---|---|---|
 | Static | `npm run lint`, `typecheck`, `check`, `deps`, `audit`, `runtime` | seconds | wrong API use, undefined names, async message listeners, any network API, extra permission, stale generated probe, unlisted/banned dependency, known vulnerability, unsupported Node |
-| Unit | `npm test` / `npm run coverage` | ~1 s, 82 tests | detection rules, scoring, text tools, redaction, guards (each with planted cases) |
-| End to end | `npm run e2e` | ~2 min, 43 checks | the real extension in Chrome for Testing: real side panel, real clicks, real downloads, clipboard, permissions, worker ↔ panel messages |
+| Unit | `npm test` / `npm run coverage` | ~1 s, 94 tests | detection rules, scoring, text tools, redaction, guards (each with planted cases) |
+| End to end | `npm run e2e` | ~2 min, 44 checks | the real extension in Chrome for Testing: real side panel, real clicks, real downloads, clipboard, permissions, worker ↔ panel messages |
 
 `npm run verify` = lint, types, guards, dependency policy, unit with coverage gate (lines 95 %, branches 80 %, functions 90 % of `src/lib`).
 CI (`.github/workflows/ci.yml`) runs `verify` + `npm audit` + runtime check, then `e2e`, on every pull request and push to main;
@@ -32,6 +32,10 @@ CI (`.github/workflows/ci.yml`) runs `verify` + `npm audit` + runtime check, the
 - Coverage gate: setting lines to 100 % makes `npm run coverage` exit 1.
 - Negative controls inside e2e: a model loaded before Analyze is **not** seen without "Watch from page load";
   NDJSON is never labelled (Chrome hides it); remote AI gets no AI info button.
+
+## Ablation (does each rule have a test?)
+`npm run ablate` switches off one guarded rule at a time in a throwaway copy; a unit test must fail each time.
+11/11 caught on 2026-12-08. Details and the browser-level ablations: [ABLATION.md](ABLATION.md).
 
 ## Adding a test (TDD)
 1. Pure logic → add a failing `test(...)` to `test/core.test.mjs`, then fix.

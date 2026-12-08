@@ -2,6 +2,8 @@
 
 The submission files themselves: [store-kit/](../store-kit/README.md) (`npm run kit`).
 
+**Status:** 0.8.2 submitted 2026-12-08, pending review (item `comfjjkbkekbcmlbkgegfhhbhfidnnod`).
+
 Checked 2026-12-08 against Google's publisher docs (sources at the end). **✅** met and enforced or
 prepared in this repo · **🟡** partly, or prepared but not submitted · **⬜** to do · **👤** only the
 publisher account owner can do it.
@@ -22,7 +24,7 @@ publisher account owner can do it.
   AI info. Store assets show no real third-party site, model or vendor names except as plain report evidence
   on demo pages.
 - ✅ Small promo tile 440×280 and marquee 1400×560 (`store-assets/promo/`, from `store-assets/src/promo-*.html`).
-- ⬜ Detailed description: first sentence says what it does; mention **at most five** brands or products;
+- ✅ Detailed description (store-kit/LISTING.md): first sentence says what it does; mention **at most five** brands or products;
   no keyword repetition (a word under 5 times); no testimonials; no "best", "#1" or award claims.
   Draft below.
 - ✅ Support: GitHub issues (issue forms) and SECURITY.md.
@@ -47,7 +49,7 @@ Google requires one narrow purpose. Proposed statement:
 | `sidePanel` | Show the report beside the page. |
 | optional host access (`https://*/*`, `http://*/*`) | Re-check a page after it changes, and the opt-in "Watch AI from page load", for **one site at a time**, asked inside the click. Expect a longer review for this. |
 | Remote code | **No, I am not using remote code.** |
-| Data collected | **None.** Certify Limited Use compliance. |
+| Data handled | **Website content, Web history, User activity** (on the device only; Google counts local handling, [User Data FAQ #3](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq)). Certify the three Limited Use statements. |
 | Privacy policy URL | <https://doraemius.github.io/doraemius-chrome-extension/privacy> (contains the Limited Use statement) |
 
 - ✅ Privacy policy says local-only storage, every permission, and the AI info behaviour; matches the code
@@ -55,6 +57,7 @@ Google requires one narrow purpose. Proposed statement:
 - ✅ AI info discloses in the UI (button tooltip and status) that its questions go to the page's chat.
 
 ## Account (👤)
+- ✅ 👤 Done for the first submission (2026-12-08): 2-Step Verification, registration, contact email verified.
 - 👤 2-Step Verification on the publisher Google account (required to publish).
 - 👤 Publisher email that receives mail (rejections, warnings and policy changes arrive by email).
 - 👤 Trader / non-trader declaration; verified publisher site (optional "Official URL").
