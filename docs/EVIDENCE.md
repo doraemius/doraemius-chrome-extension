@@ -22,6 +22,7 @@ so nobody has to rediscover them.
 | 2026-12-08 | 0.8.2+ | 2048-bit key (1624 base64 chars) through `security -i` and back | identical, parses |
 | 2026-12-08 | 0.8.2+ | `REQUIRE_CRX=1 npm run kit` with the Keychain key | one Touch ID prompt; CRX3 header carries the printed public key (fp 6cdbe8b0…); no temp key left |
 | 2026-12-08 | 0.8.2+ | `npm run ablate` | 14/14 caught |
+| 2026-12-08 | 0.8.2+ | `npm run shots` (store images) viewed at 640×400, the store's display size | panel text readable; found and fixed: old version 0.8.1 in shots, a hover state left by the suite's mouse, the chat box hiding shot 4's answer at page zoom 1.6; small tile redrawn without sentences |
 | 2026-12-08 | 0.8.2+ | `scripts/backup-crx-key.sh` (pipeline dry run with a throwaway key; then the maintainer's real run) | throwaway: decrypt + fingerprint OK; real: printed OK, 1248-byte `.enc` on the backup share |
 | 2026-12-07 | 0.6.2 | `npm run e2e`, two consecutive runs | 39/39 both; no stray browsers |
 | 2026-12-07 | 0.6.2 | planted control `PLANT=async-listener` | 29/39 (10 red, as expected) |
