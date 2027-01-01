@@ -41,6 +41,10 @@ export const ABLATIONS = [
     find: "if (hash && file && !anchors[file].has(hash)) problems.push", replace: 'if (false) problems.push' },
   { id: 'permission-budget', file: 'scripts/check-manifest.mjs', why: 'no optional permission beyond the budget',
     find: 'if (!ALLOWED_OPTIONAL.has(p)) errs.push', replace: 'if (false) errs.push' },
+  { id: 'workflow-trigger', file: '.github/workflows/cve-label.yml', why: 'no workflow uses pull_request_target, which GitHub blocks',
+    find: '  pull_request:\n', replace: '  pull_request_target:\n' },
+  { id: 'audit-exit-code', file: '.github/workflows/security.yml', why: 'the daily audit fails when npm audit fails, although piped to tee',
+    find: '    shell: bash\n', replace: '    shell: sh\n' },
 ];
 
 function copyRepo() {

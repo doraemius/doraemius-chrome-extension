@@ -667,6 +667,19 @@ test('cve-diff: advisories gone in head are fixes; new or unchanged ones are not
   assert.deepEqual(fixedAdvisories({}, {}), []);
 });
 
+test('workflows: no pull_request_target (GitHub blocks it on public repos); piped steps keep the exit code', async () => {
+  const fs = await import('node:fs');
+  const dir = new URL('../.github/workflows/', import.meta.url);
+  const files = fs.readdirSync(dir).filter(f => /\.ya?ml$/.test(f));
+  assert.ok(files.length >= 5);
+  for (const f of files) {
+    const src = fs.readFileSync(new URL(f, dir), 'utf8').replace(/^\s*#.*$/gm, '');
+    assert.doesNotMatch(src, /\bpull_request_target\b/, `${f}: pull_request_target ends in startup_failure`);
+    // The default shell is `bash -e` without pipefail: `npm audit | tee` would always succeed.
+    if (/\| tee\b/.test(src)) assert.match(src, /^defaults:\n {2}run:\n {4}shell: bash$/m, `${f}: pipes to tee without pipefail`);
+  }
+});
+
 test('scorecard: one signal is singular', () => {
   const d = { privacy: { counts: { known: 0 } }, signals: { counts: { high: 0, medium: 1 }, findings: [] } };
   assert.match(scorePage(d).cats.find(c => c.id === 'signals').text, /^1 medium signal$/);
