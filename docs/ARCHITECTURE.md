@@ -31,9 +31,9 @@ has already analyzed, the panel button asks for that one site's optional host pe
 ## Files
 | Path | Role | Tested by |
 |---|---|---|
-| `src/background.js` | click/command handler, `exec` dispatcher (`FUNCS`), badge, clears snapshot on navigation | e2e |
+| `src/background.js` | click/command handler, `exec` dispatcher (`FUNCS`), badge, clears snapshot on navigation | e2e; toolbar click and shortcut need a manual check |
 | `src/sidepanel.{html,js,css}` | UI, Watch live polling, tab tools, history, exports, SPA re-read | e2e |
-| `src/content/snapshot.js` | functions **serialized into the page**: `takeSnapshot`, `collectRequests`, `scrollToHeading`, `askPageAi`, `askBuiltInAi` | e2e |
+| `src/content/snapshot.js` | functions **serialized into the page**: `takeSnapshot`, `collectRequests`, `scrollToHeading`, `askPageAi`, `askBuiltInAi` | e2e; `askBuiltInAi` with Chrome's real built-in AI needs a manual check |
 | `src/content/ai-probe.js` | MAIN-world probe: wraps WebSocket, EventSource, Worker, WebRTC data channels, WebAssembly, WebGPU, built-in AI `create` | e2e |
 | `src/content/ai-probe-auto.js` | **generated** by `scripts/build-probe.mjs`: the probe as a document_start script for "Watch AI from page load" | guard `--check` |
 | `src/lib/report.js` | snapshot → page report | unit |
@@ -56,7 +56,7 @@ has already analyzed, the panel button asks for that one site's optional host pe
 | `scripts/crx.mjs` | signing key for Verified CRX uploads (outside the repo); CRX3 signed-by-our-key check | unit + throwaway-key run |
 | `scripts/backup-crx-key.sh` | encrypted backup of the Keychain signing key (AES-256, PBKDF2; plaintext never on disk) | throwaway-key dry run + maintainer run |
 | `scripts/install-cft.mjs` | Chrome for Testing download with built-in fetch | e2e (CI) |
-| `.github/workflows/` | `ci.yml` (verify, e2e), `review.yml` (sign-off), `security.yml` (daily), `cve-label.yml` | first run on GitHub |
+| `.github/workflows/` | `ci.yml` (verify, e2e), `review.yml` (sign-off), `security.yml` (daily), `cve-label.yml`, `release.yml` | unit: `check-workflows.mjs` looks for common mistakes in the text. On GitHub: each workflow has succeeded at least once, but no real `cve-fix` label or `cve` issue has been made yet (2027-01-02); those steps were replayed locally (described in #19) |
 
 ## Panel state rules
 - Panel shows the active tab's stored snapshot (`snap:<tabId>`); on tab switch with none, it clears and says
@@ -66,11 +66,14 @@ has already analyzed, the panel button asks for that one site's optional host pe
 
 ## Delivery pipeline
 ```text
-pull request ──▶ ci.yml: verify (lint, types, guards, deps, coverage, npm audit, runtime) ──▶ e2e (Chrome for Testing)
+pull request ──▶ ci.yml: job verify (npm run verify, then audit, then runtime) ──▶ job e2e (Chrome for Testing)
              └─▶ review.yml: Agentic review sign-off (PR footer vs changed files)
-daily ─────────▶ security.yml: npm audit + Node LTS window ──▶ issue labelled `cve`
-tag vX.Y.Z ────▶ release.yml: all checks + e2e ──▶ store ZIP + GitHub Release (store upload is manual)
-Dependabot PR ─▶ cve-label.yml: advisories removed? ──▶ label `cve-fix` (CVE-only review)
+daily ─────────▶ security.yml: npm audit + Node LTS window
+                 both fine ──▶ green, no issue
+                 either says "patch needed" ──▶ red run + new `cve` issue, or a comment on the open one
+                 neither says so, but one could not run ──▶ red run, no issue
+tag vX.Y.Z ────▶ release.yml: version check, verify, audit, e2e ──▶ store ZIP + GitHub Release (store upload is manual)
+Dependabot PR ─▶ cve-label.yml: advisories removed, none added? ──▶ label `cve-fix` + comment (docs/review/CVE.md)
 ```
 Branch protection requires `verify`, `e2e`, `Agentic review sign-off` (docs/review/README.md).
 

@@ -9,8 +9,8 @@ page with the details.
 |---|---|---|---|
 | Agent | `doraemius` | branches, tests, code, docs, opens pull requests, fills the review footer | merges, approves, changes repository settings without being asked, publishes to the store |
 | Maintainer | `jimmypresto` | asks for work, approves and merges pull requests, owns the store account and the signing key | — |
-| Dependabot | `dependabot[bot]` | opens version-bump pull requests | anything beyond version files (see review rules) |
-| CI (GitHub Actions) | — | runs every check on every pull request and on `main` | sign releases (the key is not on GitHub) |
+| Dependabot | `dependabot[bot]` | opens version-bump pull requests | merges; its pull requests need no footer only if they stay within the [exact list](review/README.md#which-reviews-a-change-needs) |
+| CI (GitHub Actions) | — | on every pull request and push to `main`: the `verify` job (`npm run verify`, `audit`, `runtime`), then `e2e` if it passed; on pull requests also the sign-off | sign releases (the key is not on GitHub) |
 
 ## A change, step by step
 1. **Ask.** The maintainer describes the goal in chat or in an issue.
@@ -27,16 +27,16 @@ page with the details.
 7. **Pull request.** The agent pushes and opens it, with the **review footer** filled in from the checklists it
    actually ran ([review/README.md](review/README.md)).
 8. **Checks.** `verify`, `e2e` and *Agentic review sign-off* must pass. They are required: nobody can merge
-   while one is red, admins included.
-9. **Approve.** The maintainer reads the pull request and approves it. The approval must come from someone other
-   than the last pusher, and a new push cancels it.
+   into `main` while one is red, admins included, and the branch must be up to date with `main`.
+9. **Approve.** The maintainer reads the pull request and approves it. The most recent reviewable push must be approved by
+   someone other than the person who pushed it, and a push that changes the diff cancels earlier approvals.
 10. **Merge.** The maintainer merges.
 
 ## A release
 1. A pull request bumps the version, adds `docs/releases/vX.Y.Z.md` and records the end-to-end results
    ([RELEASE.md](RELEASE.md)).
-2. After merge: `npm run kit` builds the upload kit and loads the packed build in Chrome to check it starts.
-3. Tag `vX.Y.Z`: GitHub re-runs everything and publishes a GitHub Release.
+2. After merge, from the release's merge commit ([RELEASE.md](RELEASE.md), step 4): `npm run kit` builds the upload kit and loads the packed build in Chrome to check it starts.
+3. Tag `vX.Y.Z`: GitHub runs the version check, `verify`, `audit` and `e2e`, then publishes a GitHub Release.
 4. The maintainer uploads to the Chrome Web Store ([store-kit/SUBMIT.md](../store-kit/SUBMIT.md)); once the item
    uses Verified CRX uploads, the upload is the signed `.crx` from the kit.
 
