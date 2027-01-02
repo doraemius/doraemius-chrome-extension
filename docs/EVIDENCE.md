@@ -73,6 +73,13 @@ Per-check results of the last release: `e2e/results.json`; of any run: `e2e/out/
   "your messages go to it" note could never show, because the AI-looking-endpoint rule always overwrote it.
 Method: the kit ZIP with `<all_urls>` added (toolbar click cannot be automated), Analyze in the real side panel.
 
+## Found in the Actions history (2027-01-01)
+- **E20** `CVE label` had never run: 23 of 23 runs ended in `startup_failure`. GitHub blocks `pull_request_target`
+  on public repositories by default (https://gh.io/securely-using-pull_request_target). Now `pull_request` with
+  explicit `permissions:`, which GitHub documents for Dependabot pull requests.
+- **E21** `Security watch` stayed green with 4 open minimatch advisories: the default shell has no `pipefail`, so
+  `npm audit | tee` always succeeded and no `cve` issue was ever opened. Now `shell: bash`.
+
 ## Bugs found earlier (from live use)
 - Side panel cannot get `activeTab` → page reads moved to the service worker (0.3.x).
 - Panel button failed after navigation → per-site optional host permission inside the click (0.4.1).

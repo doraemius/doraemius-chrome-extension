@@ -32,8 +32,10 @@ unnoticed when code is refactored.
 | `doc-orphans` | every doc is linked from another doc | doc lint test |
 | `doc-anchors` | a link to `#section` must find that heading | doc lint test |
 | `permission-budget` | no optional permission beyond the budget | no-Tabs test |
+| `workflow-trigger` | no workflow uses `pull_request_target`, which GitHub blocks | workflows test |
+| `audit-exit-code` | the daily audit fails when `npm audit` fails, although piped to `tee` | workflows test |
 
-Last run (2026-12-08): **14/14 caught**, baseline passing.
+Last run (2027-01-01): **16/16 caught**, baseline passing.
 
 ## Browser-level ablations (end to end)
 Unit tests cannot see the side panel. These are run by hand when the related code changes:
