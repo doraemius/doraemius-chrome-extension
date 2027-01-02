@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
   issues: write
+# One run at a time, so two runs cannot both open an issue.
+concurrency:
+  group: security-watch
 # shell: bash turns on pipefail, so a failing command piped to tee fails the step.
 defaults:
   run:
@@ -21,20 +24,29 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version-file: .nvmrc, check-latest: true }
+      # Each check records its exit code: 0 fine, 3 patch needed, anything else = the check itself could not run.
       - name: audit (lockfile only, no install)
         id: audit
-        continue-on-error: true
-        run: npm audit --package-lock-only --audit-level=low | tee "$RUNNER_TEMP/audit.txt"
+        run: |
+          npm audit --package-lock-only --json > "$RUNNER_TEMP/audit.json" || true # checked-by: check-advisories.mjs
+          code=0; node scripts/check-advisories.mjs "$RUNNER_TEMP/audit.json" > "$RUNNER_TEMP/audit.txt" 2>&1 || code=$?
+          cat "$RUNNER_TEMP/audit.txt"; echo "code=$code" >> "$GITHUB_OUTPUT"
       - name: runtime support window
         id: runtime
-        continue-on-error: true
-        run: node scripts/check-runtime.mjs 2>&1 | tee "$RUNNER_TEMP/runtime.txt"
+        run: |
+          code=0; node scripts/check-runtime.mjs > "$RUNNER_TEMP/runtime.txt" 2>&1 || code=$?
+          cat "$RUNNER_TEMP/runtime.txt"; echo "code=$code" >> "$GITHUB_OUTPUT"
       - name: open or update the cve issue
-        if: steps.audit.outcome == 'failure' || steps.runtime.outcome == 'failure'
+        if: steps.audit.outputs.code == '3' || steps.runtime.outputs.code == '3'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           { echo "Daily security watch found something to patch. Follow docs/review/CVE.md."; echo; echo '```'; cat "$RUNNER_TEMP/audit.txt" "$RUNNER_TEMP/runtime.txt"; echo '```'; } > "$RUNNER_TEMP/issue.md"
-          gh label create cve --color B60205 --description "Known vulnerability or unsupported runtime" 2>/dev/null || true
+          gh label create cve --force --color B60205 --description "Known vulnerability or unsupported runtime"
           n=$(gh issue list --label cve --state open --json number --jq '.[0].number')
           if [ -n "$n" ]; then gh issue comment "$n" --body-file "$RUNNER_TEMP/issue.md"; else gh issue create --title "Security watch: patch needed" --label cve --body-file "$RUNNER_TEMP/issue.md"; fi
-          exit 1
+      - name: verdict
+        if: ${{ !cancelled() }}
+        env: { AUDIT: '${{ steps.audit.outputs.code }}', RUNTIME: '${{ steps.runtime.outputs.code }}' }
+        run: |
+          echo "audit=$AUDIT runtime=$RUNTIME (0 fine, 3 patch needed, other: could not check)"
+          [ "$AUDIT" = 0 ] && [ "$RUNTIME" = 0 ]

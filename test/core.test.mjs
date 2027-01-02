@@ -664,20 +664,80 @@ test('cve-diff: advisories gone in head are fixes; new or unchanged ones are not
   const adv = (...urls) => ({ vulnerabilities: { pkg: { via: urls.map(url => ({ url, title: 't' })) }, other: { via: ['pkg'] } } });
   assert.deepEqual(fixedAdvisories(adv('GHSA-a', 'GHSA-b'), adv('GHSA-b')), ['GHSA-a']);
   assert.deepEqual(fixedAdvisories(adv('GHSA-b'), adv('GHSA-b', 'GHSA-c')), []);
-  assert.deepEqual(fixedAdvisories({}, {}), []);
+  assert.deepEqual(fixedAdvisories({ vulnerabilities: {} }, { vulnerabilities: {} }), []);
 });
 
-test('workflows: no pull_request_target (GitHub blocks it on public repos); piped steps keep the exit code', async () => {
+test('cve-diff: an audit that did not run is an error, never "nothing found"', async () => {
+  const { fixedAdvisories, advisories } = await import('../scripts/cve-diff.mjs');
+  const ok = { vulnerabilities: { pkg: { via: [{ url: 'GHSA-a' }] } } };
+  for (const bad of [{}, { error: { code: 'ENETUNREACH' } }, { message: 'audit endpoint returned an error' }, { vulnerabilities: {}, error: {} }, null,
+    { vulnerabilities: [] }, { vulnerabilities: null }, { vulnerabilities: { pkg: {} } }, { vulnerabilities: { pkg: null } }]) {
+    assert.throws(() => advisories(bad), /no usable result/);
+    assert.throws(() => fixedAdvisories(ok, bad), /no usable result/);
+    assert.throws(() => fixedAdvisories(bad, ok), /no usable result/);
+  }
+});
+test('cve-diff: a pull request that fixes one advisory and adds another is not a CVE fix', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const dir = mkdtempSync(join(tmpdir(), 'dor-diff-'));
+  const save = (name, ...urls) => { const f = join(dir, name); writeFileSync(f, JSON.stringify({ vulnerabilities: { p: { via: urls.map(url => ({ url })) } } })); return f; };
+  const run = (b, h) => spawnSync('node', [new URL('../scripts/cve-diff.mjs', import.meta.url).pathname, b, h], { encoding: 'utf8' });
+  const [ab, b, bc] = [save('ab', 'GHSA-a', 'GHSA-b'), save('b', 'GHSA-b'), save('bc', 'GHSA-b', 'GHSA-c')];
+  assert.equal(run(ab, b).stdout.trim(), 'GHSA-a');
+  const swap = run(ab, bc);
+  assert.equal(swap.status, 0);
+  assert.equal(swap.stdout, '');
+  assert.match(swap.stderr, /adds GHSA-c/);
+});
+test('daily watch: exit 3 only when a patch is needed; a failed audit or download is another failure', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const script = new URL('../scripts/check-advisories.mjs', import.meta.url).pathname;
+  const file = join(mkdtempSync(join(tmpdir(), 'dor-watch-')), 'audit.json');
+  const run = text => { writeFileSync(file, text); return spawnSync('node', [script, file], { encoding: 'utf8' }); };
+  assert.equal(run('{"vulnerabilities":{}}').status, 0);
+  const hit = run(JSON.stringify({ vulnerabilities: { m: { via: [{ name: 'm', severity: 'low', title: 'T', url: 'GHSA-a' }] }, n: { via: ['m'] } } }));
+  assert.equal(hit.status, 3);
+  assert.equal(hit.stdout.trim(), 'm (low): T GHSA-a');
+  assert.equal(run('{"vulnerabilities":{"m":{"via":[{"name":"m","severity":"info","title":"T","url":"GHSA-a"}]}}}').status, 0);
+  for (const bad of ['', '{"error":{}}', 'not json', '{"vulnerabilities":[]}']) assert.equal(run(bad).status, 1, bad);
+  // Runtime check: same codes. A preload stands in for the release schedule.
+  const { readFileSync } = await import('node:fs');
+  const v = 'v' + readFileSync(new URL('../.nvmrc', import.meta.url), 'utf8').trim().replace(/^v/, '').split('.')[0];
+  const cli = body => spawnSync('node', ['--import', `data:text/javascript,globalThis.fetch=async()=>(${encodeURIComponent(body)})`, 'scripts/check-runtime.mjs'],
+    { cwd: new URL('..', import.meta.url).pathname, encoding: 'utf8' }).status;
+  assert.equal(cli(`{ok:true,json:async()=>({${v}:{lts:"2020-01-01",end:"2099-01-01"}})}`), 0);
+  assert.equal(cli(`{ok:true,json:async()=>({${v}:{lts:"2020-01-01",end:"2021-01-01"}})}`), 3);
+  assert.equal(cli('{ok:false,status:503,json:async()=>({})}'), 1);
+  for (const bad of ['{}', '[]', 'null', `{${v}:{lts:"2020-01-01"}}`, `{${v}:{lts:"2020-01-01",end:null}}`, `{${v}:{lts:"soon",end:"2099-01-01"}}`]) assert.equal(cli(`{ok:true,json:async()=>(${bad})}`), 1, bad);
+});
+test('workflows: blocked trigger and hidden failures are caught, and the real workflows have none', async () => {
+  const { checkWorkflow } = await import('../scripts/check-workflows.mjs');
   const fs = await import('node:fs');
   const dir = new URL('../.github/workflows/', import.meta.url);
   const files = fs.readdirSync(dir).filter(f => /\.ya?ml$/.test(f));
   assert.ok(files.length >= 5);
-  for (const f of files) {
-    const src = fs.readFileSync(new URL(f, dir), 'utf8').replace(/^\s*#.*$/gm, '');
-    assert.doesNotMatch(src, /\bpull_request_target\b/, `${f}: pull_request_target ends in startup_failure`);
-    // The default shell is `bash -e` without pipefail: `npm audit | tee` would always succeed.
-    if (/\| tee\b/.test(src)) assert.match(src, /^defaults:\n {2}run:\n {4}shell: bash$/m, `${f}: pipes to tee without pipefail`);
-  }
+  for (const f of files) assert.deepEqual(checkWorkflow(fs.readFileSync(new URL(f, dir), 'utf8')), [], f);
+  const bash = 'defaults:\n  run:\n    shell: bash\n';
+  const caught = (src, re) => assert.match(checkWorkflow(src).join(), re, src);
+  caught('on:\n  pull_request_target:\n', /pull_request_target/);
+  caught('      - run: npm test | tee out.txt\n', /pipe/);
+  caught('        run: |\n          npm test | tail -3\n', /pipe/);
+  caught('        run: npm test || true\n', /hides/);
+  caught('        run: npm test || :\n', /hides/);
+  caught('        continue-on-error: true\n', /continue-on-error/);
+  caught(bash + '      - run: npm test | tee out.txt\n        shell: sh\n', /shell: sh/);
+  caught('        run: npm test || true # checked-by: nobody.mjs\n', /hides/);
+  caught('        run: npm audit || true # checked-by: a.mjs\n          true # node scripts/a.mjs\n', /hides/);
+  // The wiring GitHub evaluates and no local test can run: 3 opens the issue, and the verdict always runs.
+  const watch = fs.readFileSync(new URL('security.yml', dir), 'utf8');
+  assert.match(watch, /- name: open or update the cve issue\n {8}if: steps\.audit\.outputs\.code == '3' \|\| steps\.runtime\.outputs\.code == '3'\n/);
+  assert.match(watch, / {8}id: audit\n {8}run: \|\n(?: {10}.*\n)*? {10}code=0; node scripts\/check-advisories\.mjs /);
+  assert.match(watch, / {8}id: runtime\n {8}run: \|\n(?: {10}.*\n)*? {10}code=0; node scripts\/check-runtime\.mjs /);
+  assert.equal(watch.split('|| code=$?\n').length - 1, 2);
+  assert.equal(watch.split('echo "code=$code" >> "$GITHUB_OUTPUT"\n').length - 1, 2);
+  assert.match(watch, /- name: verdict\n {8}if: \$\{\{ !cancelled\(\) \}\}\n/);
+  for (const good of [bash + '      - run: npm test | tee out.txt\n', '# npm test | tee; pull_request_target\n', '        run: |\n          npm test\n',
+    "        if: a == 'b' || c\n", '        run: npm audit --json > a.json || true # checked-by: cve-diff.mjs\n          node scripts/cve-diff.mjs a.json\n']) assert.deepEqual(checkWorkflow(good), [], good);
 });
 
 test('scorecard: one signal is singular', () => {

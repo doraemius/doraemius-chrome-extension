@@ -33,9 +33,14 @@ unnoticed when code is refactored.
 | `doc-anchors` | a link to `#section` must find that heading | doc lint test |
 | `permission-budget` | no optional permission beyond the budget | no-Tabs test |
 | `workflow-trigger` | no workflow uses `pull_request_target`, which GitHub blocks | workflows test |
-| `audit-exit-code` | the daily audit fails when `npm audit` fails, although piped to `tee` | workflows test |
+| `audit-exit-code` | a failed comparison piped to `tee` fails the step | workflows test |
+| `audit-must-answer` | an audit that did not run is an error, not "no vulnerabilities" | cve-diff test |
+| `cve-fix-adds-none` | a pull request that adds an advisory is not a CVE fix | cve-diff swap test |
+| `watch-exit-code` | the daily watch is told that a patch is needed | daily watch test |
+| `watch-opens-issue` | exit code 3 from the audit opens the `cve` issue | workflows test |
+| `hidden-failure` | no `\|\| true` in a workflow unless something checks the result | workflows test |
 
-Last run (2027-01-01): **16/16 caught**, baseline passing.
+Last run (2027-01-02): **21/21 caught**, baseline passing.
 
 ## Browser-level ablations (end to end)
 Unit tests cannot see the side panel. These are run by hand when the related code changes:

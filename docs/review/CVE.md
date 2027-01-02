@@ -12,9 +12,11 @@
 | The extension itself | ships no packages; runs in the user's Chrome (`minimum_chrome_version` 116) | `manifest.json` |
 
 When the daily watch finds something, it opens (or comments on) one issue labelled **`cve`**.
+A red run without an issue: read the *verdict* step. Code 3 means a patch is needed but the issue step failed; any
+other non-zero code means the check could not run (registry or schedule unreachable): run it again.
 
 ## Patching
-1. Dependabot security pull request: `cve-label.yml` labels it **`cve-fix`** when it removes an advisory,
+1. Dependabot security pull request: `cve-label.yml` labels it **`cve-fix`** when it removes an advisory and adds none,
    and comments the advisory ids. Otherwise: `npm audit fix` (never `--force` without a test review), or
    `npm update <pkg>`, in a branch named `cve/<advisory>`; add the `cve-fix` label yourself.
 2. Runtime: change `.nvmrc` to the current LTS major and `engines.node` in `package.json`; run everything.

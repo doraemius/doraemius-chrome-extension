@@ -79,6 +79,9 @@ Method: the kit ZIP with `<all_urls>` added (toolbar click cannot be automated),
   explicit `permissions:`, which GitHub documents for Dependabot pull requests.
 - **E21** `Security watch` stayed green with 4 open minimatch advisories: the default shell has no `pipefail`, so
   `npm audit | tee` always succeeded and no `cve` issue was ever opened. Now `shell: bash`.
+- **E22** Left over from E20 and E21. `npm audit` exits 1 for an advisory and for an unreachable registry (reproduced with
+  a dead registry). So `cve-diff` read a failed head audit as "all advisories fixed", and the daily watch would have
+  opened a false issue. Now a failed audit is an error, and only exit code 3 opens an issue.
 
 ## Bugs found earlier (from live use)
 - Side panel cannot get `activeTab` → page reads moved to the service worker (0.3.x).
