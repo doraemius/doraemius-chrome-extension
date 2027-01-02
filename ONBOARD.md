@@ -51,32 +51,26 @@ request description and check it with `npm run review -- <file>` → open the pu
 The whole path, with who does what: [docs/WORKFLOW.md](docs/WORKFLOW.md). Details: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## 7. Reviews your pull request needs
-Every pull request ends with a **review footer**: one row per review that your changed files require. The
-*Agentic review sign-off* check reads it and stays red until every required row is `done` with real evidence.
+Every pull request from a person or agent ends with a **review footer**: one row per review that your changed files require. The
+*Agentic review sign-off* check reads it and stays red until every required row is `done` with evidence, or `omitted` with a reason where allowed.
+Dependabot pull requests have their own rule (same page as the table below).
 
-| You changed | Reviews required |
-|---|---|
-| `manifest.json`, `src/background.js`, `src/content/**` | arch, feature, privacy, test |
-| styles, HTML, `render.js`, `badge.js`, store images | design, feature, test |
-| other `src/**` | feature, test |
-| privacy guards, `docs/privacy.md`, `docs/PROMISES.md` | privacy, test |
-| `package.json`, lockfile, `.nvmrc`, `deps-policy.json` | dependency, test |
-| tests only | test |
-| `.github/**`, other `scripts/**` | arch, test |
-| anything | docs |
+Which reviews your files need, and the exceptions for Dependabot and `cve-fix`: the table in
+[docs/review/README.md](docs/review/README.md#which-reviews-a-change-needs).
 
-Each review has a short checklist in [docs/review/](docs/review/README.md): run it, then write what you ran and
-the numbers as evidence. `test`, `privacy` and `cve` can never be marked `omitted`. Template text in `<...>`
-never counts. Example row: `| test | done | new test X red then green; unit 94/94; e2e 44/44 |`.
+Each review has a short checklist in [docs/review/](docs/review/README.md): open it, go
+through each item, then write what you ran and the numbers as evidence. The check cannot see whether you did. `test`, `privacy` and `cve` can never be marked `omitted`. Template text in `<...>`
+never counts. Example row (made-up numbers): `| test | done | new test X red then green; unit 94/94; e2e 44/44 |`.
 
-Then a maintainer approves (someone other than the last pusher; a new push cancels the approval) and merges.
-Check the footer on your machine first: `npm run review -- <your-description.md>`.
+Then a maintainer approves and merges ([the two approval rules](docs/review/README.md#which-reviews-a-change-needs)).
+Check the footer on your machine first: `npm run review -- <your-description.md>` (it does not know about `cve-fix`; see
+[CVE.md](docs/review/CVE.md)).
 
 ## What runs where
 | Check | Your machine | GitHub (required to merge) |
 |---|---|---|
 | lint, doc lint, types, privacy guards, dependency policy, unit tests + coverage (`verify`, ~3 s) | before each commit (hook) | yes |
-| ablation: each guarded rule still caught by a test (`ablate`, ~15 s) | before each push (hook) | via the unit test that keeps the list current |
+| ablation: each guarded rule still caught by a test (`ablate`, ~15 s) | before each push (hook) | no: a unit test only checks that each ablation still finds its line |
 | end to end in Chrome (`e2e`, ~2 min) | run it yourself for browser changes | yes |
 | review footer (`review`) | `npm run review -- <description.md>` | yes |
 | human approval | — | yes |
@@ -87,13 +81,13 @@ off for safety, so hooks are never installed silently). GitHub is the gate that 
 ## Command reference
 | Command | Does |
 |---|---|
-| `npm run verify` | lint, types, guards, dependency policy, release consistency, unit tests + coverage |
+| `npm run verify` | lint, doc lint, types, guards, dependency policy, release consistency, unit tests + coverage |
 | `npm test` | unit tests only (fast) |
 | `npm run lint:docs` | doc lint for every Markdown file |
 | `npm run hooks` | turn on the pre-commit and pre-push checks |
-| `npm run review -- <file>` | the review sign-off for your branch and pull request description |
+| `npm run review -- <file>` | check the review footer before you push (without the `cve-fix` and Dependabot exceptions) |
 | `npm run ablate` | switch off each guarded rule; a test must notice ([docs/ABLATION.md](docs/ABLATION.md)) |
-| `npm run kit` / `npm run crx-key` | store upload kit (+ signed CRX when the key exists) / create the signing key once (`-- --keychain` on a Mac: Touch ID on every use) |
+| `npm run kit` / `npm run crx-key` | store upload kit (+ signed CRX when the key exists) / create the signing key once (`-- --keychain` on a Mac: Touch ID or password on every use) |
 | `npm run e2e` / `npm run shots` | end-to-end; `shots` also rewrites `store-assets/screenshots/` |
 | `npm run audit` / `npm run runtime` | known vulnerabilities and signatures / Node support window |
 | `npm run icons` | re-render `icons/` from `store-assets/src/icon.svg` |

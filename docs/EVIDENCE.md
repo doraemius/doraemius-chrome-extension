@@ -29,7 +29,9 @@ so nobody has to rediscover them.
 | 2026-12-07 | 0.6.2 | `npm run verify` | lint 0, types 0, guards pass, 73 unit tests, coverage 98.8 % lines / 82 % branches |
 | 2026-12-07 | 0.6.2 | coverage gate control (lines=100) | exit 1, as expected |
 
-Per-check results of the last release: `e2e/results.json`; of any run: `e2e/out/results.json`.
+Per-check results: of a published release, the `results.json` attached to it on GitHub; of its release pull request,
+`e2e/results.json`; of the latest run on your machine, `e2e/out/results.json`;
+of a CI run, its `e2e-results` artifact.
 
 ## Bugs found by the end-to-end harness (all fixed in 0.6.2)
 - **E1 Async panel listener.** `chrome.runtime.onMessage.addListener(async …)` returns a promise, which Chrome
@@ -57,7 +59,7 @@ Per-check results of the last release: `e2e/results.json`; of any run: `e2e/out/
 - **E12** First CI run: Chrome would not start on ubuntu-latest; stderr was never read. Now drained into the
   error; `--no-sandbox` on Linux CI (cause not confirmed: Chrome's own message was never seen).
 - **E13** Dependabot PRs (#2–#4) failed the review sign-off: a bot cannot write the footer. Exception for
-  `dependabot[bot]` changing only version files.
+  `dependabot[bot]` changing only `package.json`, the lockfile or workflow files.
 
 ## Found with the packed store ZIP on real sites (0.8.2)
 - **E14** OpenRouter's own site reported as "calls OpenRouter directly" (site = provider on the same domain).
@@ -71,17 +73,29 @@ Per-check results of the last release: `e2e/results.json`; of any run: `e2e/out/
   a malformed affiliate link (`http://[bad?ref_id=1`; `a.href` returns such text unresolved) or a malformed script
   `src` threw in `analyzeSignals`; an unparsable page URL threw in `analyzeNetwork`; and the AI row's
   "your messages go to it" note could never show, because the AI-looking-endpoint rule always overwrote it.
-Method: the kit ZIP with `<all_urls>` added (toolbar click cannot be automated), Analyze in the real side panel.
+Method: the kit ZIP with `<all_urls>` added (our harness cannot click the toolbar icon), Analyze in the real side panel.
 
-## Found in the Actions history (2027-01-01)
-- **E20** `CVE label` had never run: 23 of 23 runs ended in `startup_failure`. GitHub blocks `pull_request_target`
+## Found in the Actions history (2027-01-01 and 2027-01-02)
+- **E20** `CVE label` did not start: all 23 runs from 2026-12-08 to 2026-12-30 ended in `startup_failure`, and two
+  more while #18 was open. First success: #16, 2027-01-02. GitHub blocks `pull_request_target`
   on public repositories by default (https://gh.io/securely-using-pull_request_target). Now `pull_request` with
   explicit `permissions:`, which GitHub documents for Dependabot pull requests.
 - **E21** `Security watch` stayed green with 4 open minimatch advisories: the default shell has no `pipefail`, so
-  `npm audit | tee` always succeeded and no `cve` issue was ever opened. Now `shell: bash`.
+  `npm audit | tee` hid the failure and no `cve` issue was opened (run 53155217849 lists them and is green). #18 fixed it with `shell: bash`; since #19 the watch
+  has no such pipe and decides from its own exit codes (E22).
 - **E22** Left over from E20 and E21. `npm audit` exits 1 for an advisory and for an unreachable registry (reproduced with
   a dead registry). So `cve-diff` read a failed head audit as "all advisories fixed", and the daily watch would have
-  opened a false issue. Now a failed audit is an error, and only exit code 3 opens an issue.
+  opened a false issue. Now an audit without a usable result is an error, and only exit code 3 opens an issue.
+  Two existing tests changed for this (diff of #19): the cve-diff test accepted `{}` (no `vulnerabilities` key) on
+  both sides as "no fixes" and now expects an error for it, while `{"vulnerabilities":{}}` still means none; and the workflow
+  test from #18 moved its two rules into `check-workflows.mjs`, with planted bad cases and three more rules.
+- **E23** (process) The sign-off for #18 and #19 said `docs` and `test` were done without DOCS.md and TEST.md being opened (the agent's own account).
+  The sign-off check reads the evidence text and cannot see that. Found by a second review on 2027-01-02: stale lines in
+  ARCHITECTURE and TESTING, missing decisions and sources, and docs that said a green sign-off proves the review was done.
+- **E24** (key restore) The restore command in RELEASE.md printed the private key on the screen and saved nothing. The new one saves
+  it in a new private folder and shows the public fingerprint. Tried on Linux on 2027-01-02 with a throwaway key: the right
+  passphrase gives the right fingerprint, a wrong one does not, it stops if the folder cannot be made, and `scripts/crx.mjs` picks the file up. No kit was signed with it,
+  and it was not tried on the Mac or with the real backup.
 
 ## Bugs found earlier (from live use)
 - Side panel cannot get `activeTab` → page reads moved to the service worker (0.3.x).
@@ -103,8 +117,9 @@ Method: the kit ZIP with `<all_urls>` added (toolbar click cannot be automated),
 ## Rejected approaches
 - `@puppeteer/browsers` to download Chrome for Testing: replaced by `scripts/install-cft.mjs` (built-in fetch).
 - Dependabot metadata action to detect CVE PRs: replaced by comparing `npm audit` of base and head lockfiles
-  (no third-party action, no code from the PR runs).
-- Puppeteer/Playwright as a dependency: not needed; a 60-line CDP client keeps the repo dependency-free.
+  (no third-party action; the pull request's package files are only read, and the scripts come from the base commit. Since
+  #18 the workflow file itself comes from the pull request: see ADJUDICATION, 2027-01-02).
+- Puppeteer/Playwright as a dependency: not needed; a 60-line CDP client avoids adding Puppeteer or Playwright.
 - Asking the remote AI "AI info": would send a question to a third party; violates P1/P7.
 
 ## Data provenance

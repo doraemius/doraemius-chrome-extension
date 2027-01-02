@@ -9,5 +9,5 @@ For: manifest, service worker, content scripts, workflows, tooling.
 - [ ] State: what lives in `storage.session` / `storage.local`, and when it is cleared, is still correct.
 - [ ] Workflows: least `permissions:`; no untrusted input interpolated into `run:`; no
       `pull_request_target` (blocked by GitHub's default policy on public repositories); no hidden failures
-      (`scripts/check-workflows.mjs`); each `permissions:` entry is needed by a named call.
+      (`scripts/check-workflows.mjs` finds the common forms, not all); each `permissions:` entry is needed by a named call.
 - [ ] Failure path: what the user sees when the page cannot be read, the permission is refused, or the tab closes.
