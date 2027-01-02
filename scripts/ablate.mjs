@@ -43,7 +43,17 @@ export const ABLATIONS = [
     find: 'if (!ALLOWED_OPTIONAL.has(p)) errs.push', replace: 'if (false) errs.push' },
   { id: 'workflow-trigger', file: '.github/workflows/cve-label.yml', why: 'no workflow uses pull_request_target, which GitHub blocks',
     find: '  pull_request:\n', replace: '  pull_request_target:\n' },
-  { id: 'audit-exit-code', file: '.github/workflows/security.yml', why: 'the daily audit fails when npm audit fails, although piped to tee',
+  { id: 'audit-must-answer', file: 'scripts/cve-diff.mjs', why: 'an audit that did not run is an error, not "no vulnerabilities"',
+    find: 'if (!valid || audit.error) throw', replace: 'if (!valid) return new Set(); if (false) throw' },
+  { id: 'cve-fix-adds-none', file: 'scripts/cve-diff.mjs', why: 'a pull request that adds an advisory is not a CVE fix',
+    find: 'if (added.length) console.error', replace: 'if (false) console.error' },
+  { id: 'watch-exit-code', file: 'scripts/check-advisories.mjs', why: 'the daily watch is told that a patch is needed',
+    find: 'process.exitCode = lines.length ? 3 : 0;', replace: 'process.exitCode = 0;' },
+  { id: 'watch-opens-issue', file: '.github/workflows/security.yml', why: 'exit code 3 from the audit opens the cve issue',
+    find: "if: steps.audit.outputs.code == '3'", replace: "if: steps.audit.outputs.code == '1'" },
+  { id: 'hidden-failure', file: 'scripts/check-workflows.mjs', why: 'a workflow line may not end in || true unless something checks the result',
+    find: "&& !runs(line.match(/# checked-by: (\\S+)/)?.[1])) problems.push", replace: '&& false) problems.push' },
+  { id: 'audit-exit-code', file: '.github/workflows/cve-label.yml', why: 'a failed comparison piped to tee fails the step',
     find: '    shell: bash\n', replace: '    shell: sh\n' },
 ];
 

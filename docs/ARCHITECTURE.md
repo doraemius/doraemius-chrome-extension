@@ -48,7 +48,8 @@ has already analyzed, the panel button asks for that one site's optional host pe
 | `e2e/` | Chrome for Testing harness, local fixture sites | itself (planted-defect control) |
 | `scripts/check-deps.mjs` + `deps-policy.json` | dependency allowlist / ban list | unit |
 | `scripts/check-review.mjs` | agentic review sign-off from the PR footer | unit |
-| `scripts/check-runtime.mjs`, `cve-diff.mjs` | Node LTS window; which advisories a PR fixes | unit |
+| `scripts/check-runtime.mjs`, `check-advisories.mjs`, `cve-diff.mjs` | Node LTS window; advisories in the lockfile; which ones a PR fixes | unit |
+| `scripts/check-workflows.mjs` | blocked trigger and hidden failures in `.github/workflows/` | unit |
 | `scripts/check-release.mjs` | versions match, release note exists and is linked | unit |
 | `scripts/render-icons.mjs`, `fit-store-image.mjs`, `e2e/shots.mjs` | icons and 1280x800 screenshots, drawn by Chrome | manual look |
 | `scripts/build-review-kit.mjs` + `store-kit/` | store submission kit, packed-build smoke test, kit-vs-manifest check | unit + smoke |
